@@ -1250,7 +1250,79 @@ class Gui:
             self.r.start_replay(path)
 
     def show_help(self):
-        messagebox.showinfo("Aide — Timbales", HELP_TEXT, parent=self.root)
+        candidates = [
+            os.path.join(BASE_DIR, "timbales_router_fr.md"),
+            os.path.join(BASE_DIR, "timbales_router_fr(1).md"),
+            os.path.join(BASE_DIR, "README.en.md"),
+        ]
+        md_path = next((p for p in candidates if os.path.isfile(p)), None)
+
+        win = tk.Toplevel(self.root)
+        win.title(f"Aide — {os.path.basename(md_path)}" if md_path else "Aide — Timbales")
+        win.configure(bg=BG)
+        win.geometry("760x580")
+        win.transient(self.root)
+
+        top = tk.Frame(win, bg=PANEL, padx=10, pady=6)
+        top.pack(fill="x")
+        tk.Label(
+            top,
+            text=os.path.basename(md_path) if md_path else "Aide rapide",
+            font=self.f["card"], fg=ACC, bg=PANEL,
+        ).pack(side="left")
+        tk.Button(
+            top, text="✕ Fermer", command=win.destroy,
+            bg=BTN, fg=FG, activebackground=BTN_HI, activeforeground=FG,
+            relief="flat", bd=0, padx=10, pady=4, font=self.f["btn"], cursor="hand2",
+        ).pack(side="right")
+
+        body = tk.Frame(win, bg=BG)
+        body.pack(fill="both", expand=True, padx=10, pady=10)
+
+        sb = tk.Scrollbar(body)
+        sb.pack(side="right", fill="y")
+
+        txt = tk.Text(
+            body, wrap="word", yscrollcommand=sb.set,
+            bg=CARD, fg=FG, insertbackground=FG, relief="flat",
+            padx=14, pady=12, font=self.f["status"], spacing3=4,
+        )
+        txt.pack(side="left", fill="both", expand=True)
+        sb.configure(command=txt.yview)
+
+        txt.tag_configure("h1", font=("Segoe UI", 16, "bold"), foreground=ACC, spacing1=8, spacing3=6)
+        txt.tag_configure("h2", font=("Segoe UI", 13, "bold"), foreground=ACC2, spacing1=10, spacing3=4)
+        txt.tag_configure("h3", font=("Segoe UI", 11, "bold"), foreground=OK, spacing1=6, spacing3=2)
+        txt.tag_configure("code", font=("Consolas", 10), background=PANEL, foreground=ACC)
+        txt.tag_configure("bullet", lmargin1=18, lmargin2=32)
+
+        if md_path:
+            with open(md_path, "r", encoding="utf-8") as f:
+                in_code = False
+                for raw in f:
+                    line = raw.rstrip("\r\n")
+                    if line.startswith("```"):
+                        in_code = not in_code
+                        continue
+                    if in_code:
+                        txt.insert("end", line + "\n", "code")
+                    elif line.startswith("### "):
+                        txt.insert("end", line[4:] + "\n", "h3")
+                    elif line.startswith("## "):
+                        txt.insert("end", line[3:] + "\n", "h2")
+                    elif line.startswith("# "):
+                        txt.insert("end", line[2:] + "\n", "h1")
+                    elif line.lstrip().startswith(("- ", "* ")):
+                        clean = line.lstrip()[2:].replace("**", "")
+                        txt.insert("end", "• " + clean + "\n", "bullet")
+                    else:
+                        txt.insert("end", line.replace("**", "") + "\n")
+        else:
+            txt.insert("end", HELP_TEXT)
+
+        txt.configure(state="disabled")
+        win.bind("<Escape>", lambda _e: win.destroy())
+
 
     def toggle_fullscreen(self, _event=None):
         self.fullscreen = not self.fullscreen
