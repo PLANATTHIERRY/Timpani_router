@@ -1,209 +1,184 @@
-# Timbales Router (v2.1 — UI 1.0)
+# Timbales Router (v2.3 — UI 2.0)
 
-**Routeur MIDI temps réel en Python pour le jeu d'orchestre sur timbales numériques.** Il relie un **Korg MPS-10** et un pédalier **M-VAVE Chocolate Plus** à deux instances de **Sforzando** via **loopMIDI** sous Windows, en combinant les fonctions avancées de la **v2.1** (presets par morceau/phase, sauvegarde d'état, reconnexion à chaud, gammes, sécurité pitch bend, enregistrement/replay) avec l'interface visuelle sombre et épurée de la **v1.0** (deux fûts circulaires animés et jauge de pédale).
+**A real-time MIDI router in Python for orchestral playing on digital timpani.** It connects a **Korg MPS-10** and an **M-VAVE Chocolate Plus** footswitch to two instances of **Sforzando** through **loopMIDI** on Windows. It combines the advanced features of v2.1 (per-song/phase presets, state saving, hot-plug reconnection, scales, pitch-bend safety, recording/replay) with the dark, uncluttered look of v1.0, which is now **responsive** (UI 2.0): automatic scaling, a comfortable full-screen mode, icons and context help.
 
----
+> Other languages: [Français](timbales_router_fr.md)
 
-## Sommaire
+## What's new in v2.3 (UI 2.0)
+* **Responsive interface**: fonts, buttons and drums adapt to the window size; buttons wrap onto a new line instead of overflowing; the control panels rearrange into 4, 2 or 1 columns.
+* **Full screen**: `F11` (or the **⛶ Plein écran** button) to enter, `Esc` to leave. Everything scales up proportionally, which is ideal on stage.
+* **Icons** on every button and panel title.
+* **Context help**: hovering over a button shows its purpose at the bottom of the window; the **? Aide** button opens a summary.
+* **Status chips** at the top: `OUT` / `MPS` / `CHOC` ports (green = connected, red = missing) and `REC` / `REPLAY` / `PRÊT` (ready) state.
+* **Clearer pedal gauge**: marks at `0`, the midpoint and `127`; amber while the pedal is locked, blue otherwise.
+* **Red `Rec` button** while recording.
+* **Fix**: buttons no longer take keyboard focus, so the `Space` bar only triggers **PANIC**.
+* The MIDI engine (routing, presets, pedal safety) is unchanged from v2.1.
 
-1. [Description courte & architecture](#1-description-courte--architecture)
-2. [Installation & lancement (Windows)](#2-installation--lancement-windows)
-3. [Référence de l'interface (zones de l'écran)](#3-référence-de-linterface-zones-de-lécran)
-4. [Guide d'utilisation détaillé](#4-guide-dutilisation-détaillé)
-5. [Options en ligne de commande (CLI)](#5-options-en-ligne-de-commande-cli)
-6. [Mapping matériel (Chocolate Plus & MPS-10)](#6-mapping-matériel-chocolate-plus--mps-10)
-7. [Mécanismes de sécurité (Pédale & Pitch Bend)](#7-mécanismes-de-sécurité-pédale--pitch-bend)
-8. [Raccourcis clavier](#8-raccourcis-clavier)
-9. [Fichiers générés & persistance](#9-fichiers-générés--persistance)
-10. [Reconnexion à chaud (*Hot-Plug*)](#10-reconnexion-à-chaud-hot-plug)
-11. [Dépannage rapide](#11-dépannage-rapide)
+> **Note:** the on-screen labels remain in French (e.g. `Sauver`, `Gamme`, `PANIC`). This guide gives the English meaning in brackets where needed.
 
----
+## Contents
+1. [Overview & architecture](#1-overview--architecture)
+2. [Installation & launch (Windows)](#2-installation--launch-windows)
+3. [Interface reference (screen areas)](#3-interface-reference-screen-areas)
+4. [Responsive display & full screen](#4-responsive-display--full-screen)
+5. [Detailed user guide](#5-detailed-user-guide)
+6. [Command-line options (CLI)](#6-command-line-options-cli)
+7. [Hardware mapping (Chocolate Plus & MPS-10)](#7-hardware-mapping-chocolate-plus--mps-10)
+8. [Safety mechanisms (pedal & pitch bend)](#8-safety-mechanisms-pedal--pitch-bend)
+9. [Keyboard shortcuts](#9-keyboard-shortcuts)
+10. [Generated files & persistence](#10-generated-files--persistence)
+11. [Hot-plug reconnection](#11-hot-plug-reconnection)
+12. [Quick troubleshooting](#12-quick-troubleshooting)
 
-## 1. Description courte & architecture
+## 1. Overview & architecture
 
-`timbales_router.py` agit comme un pont intelligent entre vos contrôleurs physiques et vos banques de sons Sforzando. Il gère séparément les hauteurs de la **timbale gauche** et de la **timbale droite**, applique les changements d'accordage au vol (au pied ou depuis l'écran), protège contre les sauts de *pitch bend* liés à une pédale sans ressort, et mémorise votre setlist de concert.
+`timbales_routeur_2_3.py` acts as an intelligent bridge between your physical controllers and your Sforzando sound banks. It manages the pitch of the **left drum** and the **right drum** separately, applies tuning changes on the fly (by foot or from the screen), guards against pitch-bend jumps caused by a pedal without a spring, and remembers your concert setlist.
 
 ```text
-[ Korg MPS-10 ]         (Notes 60 / 62 + Pédale CC 11) ──┐
-                                                         ├──> [ timbales_router.py ] ──> [ loopMIDI: "Timbales" ]
-[ M-VAVE Chocolate + ]  (Program Change PC 0 à 15)     ──┘                                 ├── Canal 1 (CH 1) -> Sforzando Gauche
-                                                                                           └── Canal 2 (CH 2) -> Sforzando Droite
+[ Korg MPS-10 ]         (Notes 60 / 62 + Pedal CC 11) ──┐
+                                                        ├──> [ timbales_routeur_2_3.py ] ──> [ loopMIDI: "Timbales" ]
+[ M-VAVE Chocolate + ]  (Program Change PC 0 to 15)   ──┘                                     ├── Channel 1 (CH 1) -> Sforzando Left
+                                                                                              └── Channel 2 (CH 2) -> Sforzando Right
 ```
 
-* **Timbale Gauche** : déclenchée par la note `60` du MPS-10, routée vers le **Canal MIDI 1** (`LEFT_CH = 0`).
-* **Timbale Droite** : déclenchée par la note `62` du MPS-10, routée vers le **Canal MIDI 2** (`RIGHT_CH = 1`).
-* **Pédale d'expression** : `CC 11` (par défaut), utilisable en mode **Demi-tons (`STEP`)** ou **Pitch fin (`BEND`)**.
-* **Tessiture naturelle surveillée** : notes MIDI `38` à `57` (affichage en rouge au-delà).
+* **Left drum**: triggered by note `60` from the MPS-10, routed to **MIDI channel 1** (`LEFT_CH = 0`).
+* **Right drum**: triggered by note `62` from the MPS-10, routed to **MIDI channel 2** (`RIGHT_CH = 1`).
+* **Expression pedal**: `CC 11` (default), usable in **semitone (`STEP`)** or **fine pitch (`BEND`)** mode.
+* **Monitored natural range**: MIDI notes `38` to `57` (shown in red outside it).
 
----
+## 2. Installation & launch (Windows)
 
-## 2. Installation & lancement (Windows)
+### Why Python 3.12 (64-bit)?
+On Windows, installing `python-rtmidi` may try to compile C++ code (`meson` / Visual Studio Build Tools) under Python 3.13+. Using **Python 3.12 (64-bit)** lets you install the precompiled binaries (wheels) directly.
 
-### Pourquoi Python 3.12 (64 bits) ?
-Sur Windows, l'installation de `python-rtmidi` (1.5.8) peut tenter une compilation C++ (`meson` / Visual Studio Build Tools) sous Python 3.13+. L'utilisation de **Python 3.12 (64 bits)** permet d'installer directement les binaires précompilés (wheels).
-
-### Étapes d'installation
-1. Installer **Python 3.12 (64 bits)** depuis [python.org](https://www.python.org/downloads/windows/).
-2. Installer les dépendances MIDI :
+### Installation steps
+1. Install **Python 3.12 (64-bit)** from [python.org](https://www.python.org/downloads/windows/) (`tkinter` is included by default).
+2. Install the MIDI dependencies:
    ```powershell
    py -3.12 -m pip install --upgrade pip
    py -3.12 -m pip install mido python-rtmidi
    ```
-3. Installer et ouvrir **loopMIDI**, puis créer un port virtuel nommé **`Timbales`**.
-4. Configurer deux instances de **Sforzando** :
-   * **Instance Gauche** : entrée MIDI `Timbales`, **Canal 1**.
-   * **Instance Droite** : entrée MIDI `Timbales`, **Canal 2**.
+3. Install and open **loopMIDI**, then create a virtual port named **`Timbales`**.
+4. Set up two instances of **Sforzando**:
+   * **Left instance**: MIDI input `Timbales`, **channel 1**.
+   * **Right instance**: MIDI input `Timbales`, **channel 2**.
 
-### Vérifier les ports MIDI détectés
+### Check the detected MIDI ports
 ```powershell
-py -3.12 timbales_router.py --list
+py -3.12 timbales_routeur_2_3.py --list
 ```
 
-### Lancement rapide (`run_timbales.bat`)
-Placez ce fichier batch dans le même dossier que `timbales_router.py` pour démarrer en un double-clic :
+### Quick launch (`run_timbales.bat`)
 ```bat
 @echo off
 cd /d "%~dp0"
-py -3.12 timbales_router.py
+py -3.12 timbales_routeur_2_3.py
 if errorlevel 1 (
     echo.
-    echo Le routeur s'est arrete avec une erreur.
+    echo The router stopped with an error.
     pause
 )
 ```
 
----
+## 3. Interface reference (screen areas)
 
-## 3. Référence de l'interface (zones de l'écran)
+From top to bottom:
 
-L'interface s'organise autour de **8 zones** reliées entre elles en temps réel :
-
-| Zone | Nom | Rôle principal | Relations MIDI / État |
+| Area | Name | Main purpose | MIDI relationship / state |
 | :--- | :--- | :--- | :--- |
-| **`[1]`** | **Barre de Presets & Setlist** | Choix du morceau et de la phase, édition et import/export JSON. | Lit/écrit `presets.json`. Chaque changement déclenche un reset bend + verrouillage pédale. |
-| **`[2]`** | **Timbales Gauche & Droite** | Deux fûts circulaires animés (nom de note, note MIDI, bend actif, badge pédale). | Reçoit les notes `60/62` du **MPS-10** et flash selon la vélocité. Envoie vers **Sforzando 1 (CH 1)** et **2 (CH 2)**. |
-| **`[3]`** | **Intervalle harmonique** | Affiche l'écart exact entre la gauche et la droite (ex. `+7 demi-tons · 5te`). | Calculé dynamiquement à chaque changement de note ou de pédale `STEP`. |
-| **`[4]`** | **Jauge de pédale (`CC 11`)** | Barre de progression de la position physique de la pédale, cible et état de verrouillage. | Reçoit `CC 11` du **MPS-10** ; passe par la *deadzone* et le verrou *pickup*. |
-| **`[5]`** | **Accordage pas à pas & Test** | Boutons `G −/+`, `D −/+`, `Test G`, `Test D` et `Reset`. | Envoie des frappes de test (vélocité `100`) directement sur `Timbales`. |
-| **`[6]`** | **Gamme & Enregistreur** | Choix de la gamme/tonique, boutons `Rec`, `Replay`, `Stop` et `F11`. | Contraint les pas `G ±`/`D ±` ; enregistre/rejoue dans `recordings/`. |
-| **`[7]`** | **Contrôle pédale & Sécurité** | Cible (`Coupée`, `→ Gauche`, `→ Droite`), mode (`Demi-tons`, `Pitch fin`), `Déverr.` et `PANIC`. | Pilote les messages `pitchwheel` et `CC 123` (*All Notes Off*). |
-| **`[8]`** | **Barre de statut & Hot-Plug** | En haut à droite : état `OUT / MPS / CHOC`. En bas : dernier événement système. | Mis à jour par le thread *hot-plug* toutes les `1,5 s`. |
+| **`[1]`** | **Header** | Title, status chips (`OUT`, `MPS`, `CHOC`, `REC / REPLAY / PRÊT`), **? Aide** (Help) and **⛶ Plein écran** (Full screen) buttons. | Chips refreshed by the hot-plug thread (every `1.5 s`) and by the recording state. |
+| **`[2]`** | **♪ Morceau & phases** (Song & phases) | Song and phase selection, `◀ ▶`, `Sauver` (Save), `+ Phase`, `+ Titre` (New song), `Renom.` (Rename), `Export`, `Import`. | Reads/writes `presets.json`. Every change triggers a bend reset and a pedal lock. |
+| **`[3]`** | **Left & right drums** | Two animated circular drums (note name, MIDI note, active bend, pedal badge). | Receives notes `60/62` from the **MPS-10** and flashes according to velocity. Sends to **Sforzando 1 (CH 1)** and **2 (CH 2)**. |
+| **`[4]`** | **Harmonic interval** | Exact gap between left and right, in the centre (e.g. `+7 demi-tons · 5te`, i.e. +7 semitones, perfect fifth). | Calculated on every note change or `STEP` pedal movement. |
+| **`[5]`** | **Pedal gauge (`CC 11`)** | Physical pedal position (`0` → `127`, midpoint mark), target and lock state. | Receives `CC 11`; goes through the *deadzone* and the *pickup* lock. Amber = locked, blue = active. |
+| **`[6]`** | **♪ Notes** | `▼ G`, `▲ G`, `▼ D`, `▲ D`, `♪ Test G`, `♪ Test D`, `⟲ Reset`. | Sends test hits (velocity `100`) to `Timbales`. |
+| **`[7]`** | **♯ Gamme** (Scale) | Scale (`♯`) and root note (`♩ Ton`), cycled with a click. | Constrains the `G` / `D` steps. |
+| **`[8]`** | **● Enregistrement** (Recording) | `● Rec`, `▶ Replay`, `■ Stop`. | Records to / replays from `recordings/`. |
+| **`[9]`** | **⇅ Pédale** (Pedal) | Target (`⊘ Coupée` off, `◀ Gauche` left, `Droite ▶` right), mode (`♯ Demi-tons` semitones, `∿ Pitch fin` fine pitch), `⚿ Déverr.` (Unlock), `⚠ PANIC`. | Drives `pitchwheel` and `CC 123` (*All Notes Off*) messages. |
+| **`[10]`** | **Footer** | Latest system event, hover help (ⓘ), shortcut reminder. | Updated continuously. |
 
----
+## 4. Responsive display & full screen
 
-## 4. Guide d'utilisation détaillé
+* **Base size**: `1100 × 760`; minimum size `640 × 720`.
+* **Scaling**: fonts and button padding follow the smaller of the width/height ratios relative to the base size (factor from `0.85` to `1.8`). The drums are redrawn every time the window is resized.
+* **Control panel columns** (`Notes`, `Gamme`, `Enregistrement`, `Pédale`):
 
-### A. Préparer et enchaîner un morceau (`[1]`)
-* **Sélectionner un morceau / une phase** : utilisez les deux listes déroulantes en haut à gauche.
-* **Enchaîner en concert** : cliquez sur **`◀`** / **`▶`** (ou utilisez les flèches **`←`** / **`→`** du clavier).
-* **Créer un morceau** : cliquez sur **`+Titre`**, saisissez le nom. Une `Phase 1` est créée automatiquement avec l'accordage courant.
-* **Ajouter une phase** : réglez vos notes puis cliquez sur **`+Phase`** (crée `Phase 2`, `Phase 3`, etc. à la fin du morceau).
-* **Mettre à jour une phase existante** : modifiez vos notes ou la cible pédale puis cliquez sur **`Sauver`**.
-* **Renommer une phase** : cliquez sur **`Renom`** (ex. *Intro*, *Solo*, *Coda*).
-* **Sauvegarder / partager une setlist** : **`Exp`** exporte l'ensemble des morceaux vers un fichier JSON ; **`Imp`** importe et fusionne un fichier JSON externe.
-
-### B. Lire l'état des timbales en un coup d'œil (`[2]`, `[3]`)
-* **Contour bleu cyan** : indique quelle timbale est actuellement pilotée par la pédale d'expression (`◄ PÉDALE ►` en mode demi-tons, `◄ PITCH FIN ►` en mode bend).
-* **Flash lumineux** : plus la frappe sur le MPS-10 est forte, plus le cercle s'illumine vers l'ambre (`#f0b429`).
-* **Alerte de tessiture** : si une note descend sous `38` (`Ré2`) ou monte au-dessus de `57` (`La3`), son texte passe en **rouge** avec la mention `(hors tessiture)`.
-
-### C. Accorder finement et tester sans frapper (`[5]`, `[6]`)
-* Utilisez **`G −` / `G +`** et **`D −` / `D +`** pour déplacer les notes.
-* Cliquez sur **`Gamme`** pour cycler entre : `Chromatique`, `Majeure`, `Mineure naturelle`, `Mineure harmonique`, `Pentatonique`. Cliquez sur **`Ton`** pour choisir la fondamentale (`Do` à `Si`). Les déplacements `G ±` / `D ±` suivent alors automatiquement les degrés de la gamme choisie.
-* Cliquez sur **`Test G`** ou **`Test D`** pour envoyer une note test (vélocité `100`) et vérifier immédiatement le son dans Sforzando.
-* Cliquez sur **`Reset`** pour revenir à l'accordage de base (`Sib2` / `Fa3`), couper le bend et verrouiller la pédale.
-
-### D. Utiliser la pédale en mode `STEP` ou `BEND` (`[4]`, `[7]`)
-1. Choisissez la cible : **`Coupée`**, **`→ Gauche`** ou **`→ Droite`**.
-2. Choisissez le comportement :
-   * **`Demi-tons`** (`STEP`) : la pédale règle l'intervalle par paliers de demi-tons.
-   * **`Pitch fin`** (`BEND`) : la pédale envoie du `Pitch Bend` continu pour un glissando ou une correction fine.
-3. Si la jauge affiche **`VERROUILLÉE (→0)`**, ramenez la pédale complètement en butée basse (`0`) pour l'accrocher sans saut de hauteur (ou cliquez sur **`Déverr.`** pour forcer la reprise immédiate).
-
-### E. Enregistrer et rejouer une session (`[6]`)
-1. Cliquez sur **`Rec`** pour démarrer la capture (le statut affiche `[REC]`). Le routeur enregistre les frappes, mouvements de bend et changements de phase.
-2. Cliquez à nouveau sur **`Rec`** pour arrêter et sauvegarder automatiquement le fichier dans `recordings/session_<timestamp>.json`.
-3. Cliquez sur **`Replay`** pour sélectionner une capture et la rejouer vers Sforzando (idéal pour ajuster vos presets de volume/égalisation sans avoir à frapper les pads).
-4. Cliquez sur **`Stop`** pour interrompre la lecture et remettre immédiatement les pitch bends à `0`.
-
----
-
-## 5. Options en ligne de commande (CLI)
-
-| Option | Défaut | Description |
-| :--- | :--- | :--- |
-| `--list` | — | Affiche les entrées et sorties MIDI détectées puis quitte. |
-| `--out` | `Timbales` | Sous-chaîne du port de sortie virtuel (`loopMIDI`). |
-| `--mps` | `MPS` | Sous-chaîne du port d'entrée du Korg MPS-10. |
-| `--choc` | `SINCO` | Sous-chaîne du port d'entrée du Chocolate Plus (`none` pour ignorer). |
-| `--no-gui` | `False` | Lance le routeur en mode console, sans interface `tkinter`. |
-
-Exemple :
-```powershell
-py -3.12 timbales_router.py --out "Timbales" --mps "MPS-10" --choc "SINCO"
-```
-
----
-
-## 6. Mapping matériel (Chocolate Plus & MPS-10)
-
-| Message MIDI | Source / Bouton | Action |
-| :--- | :--- | :--- |
-| `Note 60` | MPS-10 Pad Gauche | Frappe timbale **Gauche** (Canal 1, vélocité transmise) |
-| `Note 62` | MPS-10 Pad Droite | Frappe timbale **Droite** (Canal 2, vélocité transmise) |
-| `CC 11` | MPS-10 Pédale d'expr. | Réglage `STEP` (demi-tons) ou `BEND` (pitch fin) |
-| `PC 0` – `PC 3` | Chocolate appui court A–D | Accordages rapides (`Fa/Do`, `Sol/Ré`, `La/Mi`, `Ré/La`) avec reset bend |
-| `PC 4` | Chocolate appui long A | Bascule mode `STEP` / `TONIC` |
-| `PC 5` | Chocolate appui long B | **PANIC** (coupe les notes + Pitch Bend à `0` + verrouille la pédale) |
-| `PC 6` | Chocolate appui long C | Cible pédale → **Gauche** |
-| `PC 7` | Chocolate appui long D | Cible pédale → **Droite** |
-| `PC 8` / `PC 9` | Chocolate Banque 2 | Timbale **Droite** `−1` / `+1` (selon la gamme active) |
-| `PC 10` / `PC 11` | Chocolate Banque 2 | Timbale **Gauche** `−1` / `+1` (selon la gamme active) |
-| `PC 12` | Combo E (`A+B`) | Active **Pitch fin (`BEND`)** sur **Gauche** (anti-rebond `90 ms`) |
-| `PC 13` | Combo F (`C+D`) | Active **Pitch fin (`BEND`)** sur **Droite** (anti-rebond `90 ms`) |
-| `PC 14` | — | Bascule pédale `STEP` ↔ `BEND` |
-| `PC 15` | — | Repasse immédiatement en mode `STEP` |
-
----
-
-## 7. Mécanismes de sécurité (Pédale & Pitch Bend)
-
-Une pédale d'expression physique n'ayant pas de ressort de rappel au centre, trois protections logicielles sont intégrées :
-
-1. **Zone morte (*Deadzone*)** : toute valeur `CC 11 <= 5` est traitée comme un **`0` strict** afin d'éviter les micro-dérives de justesse au repos.
-2. **Remise à zéro forcée** : au démarrage, à la reconnexion de `Timbales`, à chaque changement de phase/preset ou après un `PANIC`, le routeur envoie immédiatement `Pitch Bend = 0` sur les canaux 1 et 2 et repasse en mode `STEP`.
-3. **Verrouillage *Pickup / Soft Takeover*** : après un changement de phase ou un passage en mode `BEND`, la pédale est marquée **`VERROUILLÉE (→0)`**. Ses messages sont ignorés tant qu'elle n'est pas revenue physiquement en bas de course (`0`), empêchant tout saut brutal de hauteur. Un bouton **`Déverr.`** permet de forcer le déverrouillage manuellement.
-
----
-
-## 8. Raccourcis clavier
-
-| Touche | Action |
+| Window width | Layout |
 | :--- | :--- |
-| `Espace` | **PANIC** (*All Notes Off* + `Pitch Bend 0` + verrouillage pédale) |
-| `←` / `→` | Phase précédente / Phase suivante |
-| `F11` | Basculer en mode **plein écran** (pupitre) |
+| `≥ 1400 px` | 4 columns |
+| `≥ 560 px` | 2 columns |
+| `< 560 px` | 1 column |
 
----
+* **Wrapping**: within each panel, buttons move to the next line when space runs out. Labels (`Cible`, `Mode`, `Morceau`, `Phase`) stay attached to the control that follows them.
+* **Full screen**: `F11` or **⛶ Plein écran** to enter; `F11` or `Esc` to leave.
+* **Font**: `Segoe UI`; the icons are basic-plane Unicode symbols (no colour emoji), compatible with the Tcl/Tk versions shipped with Python 3.12.
 
-## 9. Fichiers générés & persistance
+## 5. Detailed user guide
 
-* **`presets.json`** : stocke l'ensemble des morceaux et leurs phases (notes gauche/droite, cible pédale). Le mode `BEND` n'est jamais figé dans un preset.
-* **`state.json`** : sauvegardé automatiquement à la fermeture (`WM_DELETE_WINDOW` + `atexit`). Mémorise les dernières notes, la gamme, la cible pédale et le dernier morceau/phase.
-* **`recordings/session_<timestamp>.json`** : captures horodatées des frappes, changements de phase et mouvements de pitch bend, rejouables depuis **`Replay`**.
+### A. Preparing and chaining a song (`[2]`)
+* **Select / chain**: drop-down lists or the **`◀`** / **`▶`** buttons (**`←`** / **`→`** arrow keys).
+* **Edit**: **`＋ Phase`**, **`♪ Titre`**, **`▣ Sauver`**, **`✎ Renom.`**, **`⇧ Export`**, **`⇩ Import`**.
+  * `Sauver` writes the current notes into the current phase; `+ Phase` creates a new phase.
+  * `Import` merges the songs from the JSON file into the existing setlist.
 
----
+### B. Reading the state of the drums (`[1]`, `[3]`, `[4]`)
+* **Green / red chip**: MIDI port connected / missing.
+* **Cyan outline**: drum targeted by the pedal.
+* **Amber flash**: intensity proportional to velocity.
+* **Red note**: outside the range (`< 38` or `> 57`).
 
-## 10. Reconnexion à chaud (*Hot-Plug*)
+### C. Tuning, testing and using scales (`[6]`, `[7]`)
+* **`▼ G` / `▲ G` / `▼ D` / `▲ D`**: step adjustment (chromatic, or constrained by the scale/root).
+* **`♪ Test G` / `♪ Test D`**: test trigger (velocity `100`).
+* **`⟲ Reset`**: back to the default tuning (`Sib2` / `Fa3`, i.e. B♭2 / F3).
+* **Scale / root**: each click moves to the next value.
 
-Un thread de surveillance vérifie les ports MIDI toutes les **1,5 seconde**. Si le **MPS-10**, le **Chocolate Plus (`SINCO`)** ou le port virtuel **`Timbales` (`loopMIDI`)** est débranché puis reconnecté, le routeur rouvre automatiquement le port sans nécessiter de redémarrage. À la reconnexion de `Timbales`, un reset de sécurité (`Pitch Bend = 0`) est envoyé automatiquement.
+### D. Pedal & bend safety (`[5]`, `[9]`)
+* Targets: **`⊘ Coupée`**, **`◀ Gauche`**, **`Droite ▶`**.
+* Modes: **`♯ Demi-tons`** (`STEP`) or **`∿ Pitch fin`** (`BEND`).
+* If the gauge is amber and reads **`VERROUILLÉE`** (locked): bring the pedal back to `0`, or click **`⚿ Déverr.`**.
+* **`⚠ PANIC`**: silences all notes and resets the bends to `0`.
 
----
+### E. Recording & replay (`[8]`)
+* **`● Rec`**: starts/stops recording (`recordings/session_<timestamp>.json`); the button turns red and the `● REC` chip flashes.
+* **`▶ Replay`**: pick a session, then play it; **`■ Stop`** interrupts it.
 
-## 11. Dépannage rapide
+### F. Getting help inside the application
+* Hover over a button: its purpose appears at the bottom (ⓘ).
+* **`? Aide`**: shortcuts and the purpose of each area.
 
-* **`pip install python-rtmidi` échoue avec `vswhere.exe` / `meson`** : vérifiez que vous utilisez bien **`py -3.12`** (64 bits) et non Python 3.13+.
-* **Plusieurs versions de Python installées** : lancez `py -0p` pour les lister et `py -3.12 -m pip show mido python-rtmidi` pour vérifier que les paquets sont bien dans `Python312`.
-* **Aucun son dans Sforzando** : vérifiez que `loopMIDI` est lancé, que le port s'appelle exactement `Timbales` et que les deux instances écoutent bien les canaux 1 et 2.
-* **La pédale ne semble plus réagir** : vérifiez si la jauge affiche **`VERROUILLÉE (→0)`**. Ramenez la pédale complètement en arrière ou cliquez sur **`Déverr.`**.
+## 6. Command-line options (CLI)
+* `--list`: lists the MIDI ports and exits.
+* `--out` (default `Timbales`), `--mps` (default `MPS`), `--choc` (default `SINCO`, or `none`).
+* `--no-gui`: console mode.
+
+## 7. Hardware mapping (Chocolate Plus & MPS-10)
+* `Note 60 / 62`: left / right hits.
+* `CC 11`: expression pedal.
+* `PC 0–3`: quick presets A–D; `PC 4–7`: long presses; `PC 8–11`: G/D steps; `PC 12–13`: E/F combos (`BEND` G/D); `PC 14–15`: toggle / return to `STEP`.
+
+## 8. Safety mechanisms (pedal & pitch bend)
+1. **Deadzone**: `CC 11 <= 5` → `0`.
+2. **Forced reset**: `Pitch Bend = 0` and return to `STEP` at start-up, on reconnection, on phase change and on `PANIC`.
+3. **Pickup / soft takeover**: stays locked until the pedal has returned to `0`.
+
+## 9. Keyboard shortcuts
+| Key | Action |
+| :--- | :--- |
+| `Space` | **PANIC** |
+| `←` / `→` | Previous / next phase |
+| `F11` | Enter / leave full screen |
+| `Esc` | Leave full screen |
+
+## 10. Generated files & persistence
+* `presets.json`, `state.json`, `recordings/session_<timestamp>.json`.
+
+## 11. Hot-plug reconnection
+Automatic monitoring every `1.5 s` for `Timbales`, `MPS-10` and `SINCO`. The `OUT` / `MPS` / `CHOC` chips turn green as soon as a device reconnects.
+
+## 12. Quick troubleshooting
+* Check `py -3.12` (64-bit), `loopMIDI` open on `Timbales`, channels 1/2 in Sforzando, and the `VERROUILLÉE` (locked) state.
+* Red chip: the corresponding port is not detected; run `--list` to compare the names.
+* An icon appears as a square: the system font lacks that symbol; operation is not affected.
+* Interface too large or too small: resize the window (or press `F11`); the scale is recalculated automatically.
