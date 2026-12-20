@@ -2,7 +2,7 @@
 
 **A real-time MIDI router in Python for orchestral playing on digital timpani.** It connects a **Korg MPS-10** and an **M-VAVE Chocolate Plus** footswitch to two instances of **Sforzando** through **loopMIDI** on Windows or **FluidSynth / ALSA MIDI** on Linux. It combines the responsive interface of UI 2.0 (scaling, full screen, icons, context help) with real-time `STEP` pedal steps, `TONIC` interval transposition, skin muting/dampening, clickable port selection with persistence, and adjustable pitch-bend range.
 
-![Architecture Timbales Router](docs/architecture.svg)
+![Architecture Timbales Router](architecture.svg)
 
 > Other languages: [Français](timbales_router_fr(1).md)
 
