@@ -37,6 +37,10 @@ BEND_RANGE_CHOICES = (2.0, 5.0, 7.0, 12.0)
 NOTE_LEN = 2.0
 RANGE_LOW, RANGE_HIGH = 38, 57
 
+DEFAULT_TONIC = 46       # Sib2
+DEFAULT_INTERVAL = 7     # quinte
+TONIC_PRESETS_ALL = list(range(RANGE_LOW, RANGE_HIGH + 1))
+
 NAMES = ["Do", "Réb", "Ré", "Mib", "Mi", "Fa", "Solb", "Sol", "Lab", "La", "Sib", "Si"]
 NOTE_NAMES = ["Do", "Do#", "Ré", "Ré#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"]
 INTERVAL_NAMES = {
@@ -56,7 +60,7 @@ SCALES = {
 DEFAULT_PRESETS = {
     "songs": {
         "Morceau exemple": [
-            {"name": "Phase 1", "left": 46, "right": 53, "mode": "STEP", "pedal_target": "right"},
+            {"name": "Phase 1", "left": 46, "right": 53, "mode": "TONIC", "pedal_target": "right"},
             {"name": "Phase 2", "left": 48, "right": 55, "mode": "STEP", "pedal_target": "right"},
         ]
     },
@@ -65,9 +69,9 @@ DEFAULT_PRESETS = {
 }
 
 DEFAULT_STATE = {
-    "left": 46,
-    "right": 53,
-    "mode": "STEP",
+    "left": DEFAULT_TONIC,
+    "right": DEFAULT_TONIC + DEFAULT_INTERVAL,
+    "mode": "TONIC",
     "pedal_mode": "STEP",
     "pedal_target": "right",
     "bend_range": 2.0,
@@ -78,6 +82,7 @@ DEFAULT_STATE = {
     "choc_filter": "SINCO",
     "song": "Morceau exemple",
     "phase_index": 0,
+    "pedal_pickup_enabled": False,
 }
 
 
@@ -189,9 +194,9 @@ class Router:
         self.mps_filter = mps_filter if mps_filter is not None else self.state.get("mps_filter", "MPS")
         self.choc_filter = choc_filter if choc_filter is not None else self.state.get("choc_filter", "SINCO")
 
-        self.left = clamp(int(self.state.get("left", 46)), 24, 96)
-        self.right = clamp(int(self.state.get("right", 53)), 24, 96)
-        self.mode = self.state.get("mode", "STEP") if self.state.get("mode") in ("STEP", "TONIC") else "STEP"
+        self.left = clamp(int(self.state.get("left", DEFAULT_TONIC)), 24, 96)
+        self.right = clamp(int(self.state.get("right", DEFAULT_TONIC + DEFAULT_INTERVAL)), 24, 96)
+        self.mode = self.state.get("mode", "TONIC") if self.state.get("mode") in ("STEP", "TONIC") else "TONIC"
         self.pedal_mode = "STEP"  # jamais de bend actif au démarrage
         self.pedal_target = self.state.get("pedal_target", "right")
         if self.pedal_target not in ("off", "left", "right"):
@@ -205,8 +210,8 @@ class Router:
             self.scale_name = "Chromatique"
         self.scale_root = int(self.state.get("scale_root", 0)) % 12
 
-        # Sécurité pédale : deadzone + pickup / soft takeover + crans STEP temps réel
-        self.pedal_locked = True
+        self.pedal_pickup_enabled = bool(self.state.get("pedal_pickup_enabled", False))
+        self.pedal_locked = False
         self.pedal_raw = None
         self.pedal_interval = None
         self.pedal_steps = 0
@@ -214,7 +219,6 @@ class Router:
         self.bend_semi = {"left": 0.0, "right": 0.0}
         self.last_hit = {"left": (0.0, 0), "right": (0.0, 0)}
         self.last_mute = {"left": 0.0, "right": 0.0}
-        self.last_combo_time = 0.0
 
         self.out = None
         self.out_name = None
@@ -323,7 +327,7 @@ class Router:
             try:
                 self.out = mido.open_output(target_out)
                 self.out_name = target_out
-                self.reset_bend_safety(force_step=True, lock_pedal=True)
+                self._reset_all_bends_locked()
                 changed = True
             except Exception:
                 self.out = None
@@ -380,22 +384,23 @@ class Router:
         self._send_pitchwheel("left", 0.0)
         self._send_pitchwheel("right", 0.0)
 
-    def reset_bend_safety(self, force_step=True, lock_pedal=True):
+    def reset_bend_safety(self, force_step=False, lock_pedal=False):
         with self.lock:
             self._reset_all_bends_locked()
             if force_step:
                 self.pedal_mode = "STEP"
             self.pedal_steps = 0
             self.pedal_semi_offset = 0
-            self.pedal_locked = lock_pedal
-            self.log("Bend remis à 0" + (" · pédale verrouillée (ramener à 0)" if lock_pedal else ""))
+            self.pedal_interval = None
+            self.pedal_locked = bool(lock_pedal and self.pedal_pickup_enabled)
+            self.log("Bend remis à 0" + (" · pédale verrouillée" if self.pedal_locked else ""))
 
     def cycle_bend_range(self):
         with self.lock:
             idx = BEND_RANGE_CHOICES.index(self.bend_range) if self.bend_range in BEND_RANGE_CHOICES else 0
             self.bend_range = BEND_RANGE_CHOICES[(idx + 1) % len(BEND_RANGE_CHOICES)]
             self.state["bend_range"] = self.bend_range
-            if self.pedal_mode == "BEND" and self.pedal_target in ("left", "right") and not self.pedal_locked and self.pedal_raw is not None:
+            if self.pedal_mode == "BEND" and self.pedal_target in ("left", "right") and self.pedal_raw is not None:
                 val = 0 if self.pedal_raw <= PEDAL_DEADZONE else self.pedal_raw
                 self._send_pitchwheel(self.pedal_target, pedal_to_bend_semitones(val, self.bend_range))
             self.log(f"Amplitude Pitch Bend : ±{self.bend_range:.1f} st")
@@ -423,7 +428,7 @@ class Router:
                 self._send(mido.Message("control_change", channel=ch, control=123, value=0))
             self.last_mute["left"] = time.time()
             self.last_mute["right"] = time.time()
-            self.reset_bend_safety(force_step=True, lock_pedal=True)
+            self.reset_bend_safety(force_step=True, lock_pedal=False)
             self.log("PANIC : notes coupées + bend à 0")
 
     def _effective_notes_locked(self):
@@ -471,7 +476,7 @@ class Router:
     def set_mode(self, mode):
         with self.lock:
             self.mode = mode if mode in ("STEP", "TONIC") else "STEP"
-            self.log("Mode " + ("TONIQUE (intervalle conservé)" if self.mode == "TONIC" else "PAS (indépendant)"))
+            self.log("Mode " + ("TONIQUE (A-D = toniques)" if self.mode == "TONIC" else "PAS (A-D = ± demi-ton)"))
 
     def toggle_mode(self):
         self.set_mode("TONIC" if self.mode == "STEP" else "STEP")
@@ -480,8 +485,14 @@ class Router:
         with self.lock:
             self.pedal_target = target
             self.pedal_interval = None
-            self.reset_bend_safety(force_step=True, lock_pedal=True)
-            self.log(f"Pédale → {target}")
+            self.pedal_steps = 0
+            self.pedal_semi_offset = 0
+            self._reset_all_bends_locked()
+            if self.pedal_mode == "BEND" and target in ("left", "right") and self.pedal_raw is not None:
+                val = 0 if self.pedal_raw <= PEDAL_DEADZONE else self.pedal_raw
+                self._send_pitchwheel(target, pedal_to_bend_semitones(val, self.bend_range))
+            labels = {"off": "coupée", "left": "→ timbale gauche", "right": "→ timbale droite"}
+            self.log(f"Pédale ({self.pedal_mode}) " + labels[target])
 
     def set_pedal_mode(self, pedal_mode):
         with self.lock:
@@ -489,22 +500,33 @@ class Router:
             self.pedal_mode = pedal_mode
             self.pedal_steps = 0
             self.pedal_semi_offset = 0
+            self.pedal_interval = None
             if pedal_mode == "BEND":
                 if self.pedal_target == "off":
                     self.pedal_target = "right"
-                self.pedal_locked = True
-                self.log(f"PITCH FIN ({self.pedal_target}) · ramener pédale à 0")
+                if self.pedal_raw is not None:
+                    val = 0 if self.pedal_raw <= PEDAL_DEADZONE else self.pedal_raw
+                    self._send_pitchwheel(self.pedal_target, pedal_to_bend_semitones(val, self.bend_range))
+                self.log(f"Pédale → PITCH FIN ({self.pedal_target})")
             else:
-                self.pedal_interval = None
+                if self.pedal_raw is not None:
+                    val = 0 if self.pedal_raw <= PEDAL_DEADZONE else self.pedal_raw
+                    steps, semi_off = pedal_to_step_offset(val, self.scale_name)
+                    self.pedal_interval = steps
+                    self.pedal_steps = steps
+                    self.pedal_semi_offset = semi_off
                 self.log("Pédale → DEMI-TONS (crans 0..+7)")
 
     def set_fine_pitch_target(self, side):
         with self.lock:
             self.pedal_target = side
             self.pedal_mode = "BEND"
-            self.pedal_locked = True
             self._reset_all_bends_locked()
-            self.log(f"Pitch fin → {side} · ramener pédale à 0")
+            if self.pedal_raw is not None:
+                val = 0 if self.pedal_raw <= PEDAL_DEADZONE else self.pedal_raw
+                self._send_pitchwheel(side, pedal_to_bend_semitones(val, self.bend_range))
+            label = f"GAUCHE (ch {LEFT_CH + 1})" if side == "left" else f"DROITE (ch {RIGHT_CH + 1})"
+            self.log(f"Pitch fin actif → {label}")
 
     def step(self, side, d):
         with self.lock:
@@ -526,14 +548,24 @@ class Router:
                     self.right = snap_to_scale(self.right, d, self.scale_name, self.scale_root)
                 self.log(f"{'G' if side == 'left' else 'D'} → {note_name(self.left)} / {note_name(self.right)}")
 
+    def set_tonic(self, note):
+        with self.lock:
+            delta = self.right - self.left
+            self.left = clamp(note, 24, 96)
+            self.right = clamp(note + delta, 24, 96)
+            self._reset_all_bends_locked()
+            self.pedal_steps = 0
+            self.pedal_semi_offset = 0
+            self.pedal_interval = None
+            self.log(f"Tonique {note_name(self.left)} → droite {note_name(self.right)}")
+
     def reset(self):
         with self.lock:
-            self.left, self.right = 46, 53
-            self.pedal_interval = None
-            self.reset_bend_safety(force_step=True, lock_pedal=True)
+            self.left, self.right = DEFAULT_TONIC, DEFAULT_TONIC + DEFAULT_INTERVAL
+            self.reset_bend_safety(force_step=False, lock_pedal=False)
             self.log(f"Reset : {note_name(self.left)} / {note_name(self.right)}")
 
-    def apply_phase(self, song, phase_index, lock_pedal=True):
+    def apply_phase(self, song, phase_index, lock_pedal=False):
         phases = self.presets_data.get("songs", {}).get(song, [])
         if not phases:
             return
@@ -560,7 +592,7 @@ class Router:
                 "name": f"Phase {len(phases) + 1}" if create_new or not phases else phases[idx].get("name", f"Phase {idx + 1}"),
                 "left": self.left,
                 "right": self.right,
-                "mode": "STEP",
+                "mode": self.mode,
                 "pedal_target": self.pedal_target,
             }
             if create_new or not phases:
@@ -578,47 +610,73 @@ class Router:
     def on_pedal(self, raw_value):
         with self.lock:
             value = 0 if raw_value <= PEDAL_DEADZONE else raw_value
+            prev_raw = self.pedal_raw
             self.pedal_raw = raw_value
+
             if self.pedal_target == "off":
+                self.log(f"Pédale CC {PEDAL_CC}={raw_value} (cible: coupée)")
                 return
-            if self.pedal_locked:
+
+            if self.pedal_locked and self.pedal_pickup_enabled:
                 if value == 0:
                     self.pedal_locked = False
                     self.log("Pédale accrochée à 0")
                 return
+            self.pedal_locked = False
+
             if self.pedal_mode == "BEND":
                 other = "right" if self.pedal_target == "left" else "left"
                 if self.bend_semi[other] != 0.0:
                     self._send_pitchwheel(other, 0.0)
                 semi = pedal_to_bend_semitones(value, self.bend_range)
+                self.bend_semi[self.pedal_target] = semi
                 self._send_pitchwheel(self.pedal_target, semi)
                 self._record_event("bend", {"side": self.pedal_target, "semi": semi})
+                if prev_raw != raw_value:
+                    self.log(f"Pitch fin {self.pedal_target} : {semi:+.2f} st (CC {raw_value})")
             else:
                 steps, semi_off = pedal_to_step_offset(value, self.scale_name)
                 self.pedal_interval = steps
-                if steps != self.pedal_steps:
+                if steps != self.pedal_steps or semi_off != self.pedal_semi_offset:
                     self.pedal_steps = steps
                     self.pedal_semi_offset = semi_off
                     self._record_event("pedal_step", {"steps": steps, "semi": semi_off})
+                    self.log(f"Pédale STEP → +{steps} crans ({semi_off:+d} st, CC {raw_value})")
+
+    
+
+    def short_press(self, i):
+        if self.mode == "STEP":
+            side, d = [("left", -1), ("left", 1), ("right", -1), ("right", 1)][i]
+            self.step(side, d)
+        else:
+            presets = TONIC_PRESETS_ALL
+            base_note = presets[i % len(presets)]
+            if self.left != base_note:
+                self.set_tonic(base_note)
+            else:
+                # Si déjà sur la tonique du bouton, passe à la note suivante de la tessiture timbale
+                idx = presets.index(self.left) if self.left in presets else 0
+                next_note = presets[(idx + 1) % len(presets)]
+                self.set_tonic(next_note)
+
+    def long_press(self, i):
+        if i == 0:
+            self.toggle_mode()
+        elif i == 1:
+            self.reset()
+        elif i == 2:
+            self.set_pedal_target("off" if self.pedal_target == "left" else "left")
+        else:
+            self.set_pedal_target("off" if self.pedal_target == "right" else "right")
 
     def dispatch_pc(self, pc):
-        now = time.monotonic()
-        if pc in (12, 13):
-            self.last_combo_time = now
-        elif pc in (0, 1, 2, 3) and (now - self.last_combo_time) < 0.09:
-            return
+        if self.verbose:
+            self.log(f"PC {pc} (mode={self.mode}, pedal_mode={self.pedal_mode})")
         if 0 <= pc <= 3:
-            presets = [(53, 60), (55, 62), (57, 64), (50, 57)]
-            self.left, self.right = presets[pc]
-            self.reset_bend_safety(force_step=True, lock_pedal=True)
-        elif pc == 4:
-            self.toggle_mode()
-        elif pc == 5:
-            self.panic()
-        elif pc == 6:
-            self.set_pedal_target("left")
-        elif pc == 7:
-            self.set_pedal_target("right")
+            self.short_press(pc)
+        elif 4 <= pc <= 7:
+            self.long_press(pc - 4)
         elif pc in (8, 9):
             self.step("right", -1 if pc == 8 else 1)
         elif pc in (10, 11):
@@ -663,8 +721,11 @@ class Router:
             self._record_event("note_on", {"side": side, "note": note, "vel": vel})
 
     def handle(self, msg, source):
-        if msg.type == "control_change" and msg.control == PEDAL_CC:
-            self.on_pedal(msg.value)
+        if msg.type == "control_change":
+            if msg.control == PEDAL_CC:
+                self.on_pedal(msg.value)
+            elif self.verbose:
+                self.log(f"CC {msg.control}={msg.value} ({source})")
         elif msg.type == "program_change" and source == "choc":
             self.dispatch_pc(msg.program)
         elif msg.type == "note_on" and msg.velocity > 0 and source == "mps":
@@ -720,7 +781,7 @@ class Router:
                         self.pedal_steps = int(ev.get("steps", 0))
                         self.pedal_semi_offset = int(ev.get("semi", 0))
                     elif kind == "phase":
-                        self.apply_phase(ev["song"], int(ev["index"]), lock_pedal=True)
+                        self.apply_phase(ev["song"], int(ev["index"]), lock_pedal=False)
             finally:
                 self._reset_all_bends_locked()
                 self.pedal_steps = 0
@@ -748,6 +809,7 @@ class Router:
             self.state["out_filter"] = self.out_filter
             self.state["mps_filter"] = self.mps_filter
             self.state["choc_filter"] = self.choc_filter
+            self.state["pedal_pickup_enabled"] = self.pedal_pickup_enabled
             save_json(STATE_PATH, self.state)
             self.presets_data["last_song"] = self.state.get("song", "")
             self.presets_data["last_phase_index"] = int(self.state.get("phase_index", 0))
@@ -782,7 +844,7 @@ PÉDALE
   Cible           quel tambour est piloté par la pédale
   Demi-tons       crans en temps réel (0..+7, selon gamme)
   Pitch fin       glissando continu (±2 / ±5 / ±7 / ±12 st)
-  VERROUILLÉE     ramène la pédale à 0 ou clique « ⚿ Déverr. »
+  VERROUILLÉE     uniquement si pickup activé dans state.json
 
 PASTILLES (en haut)
   Clic gauche/droit : choisit le port MIDI et l'enregistre dans state.json
@@ -975,7 +1037,7 @@ class Gui:
             self.chips[key] = lb
         hb = tk.Frame(head, bg=BG)
         hb.grid(row=0, column=2, sticky="e")
-        for text, cmd, hint in (("?  Aide", self.show_help, "Affiche les raccourcis et le rôle de chaque zone."),
+        for text, cmd, hint in (("?  Aide", self.show_help, "Affiche la documentation Markdown et les raccourcis."),
                                 ("⛶  Plein écran", self.toggle_fullscreen, "Bascule le plein écran (F11). Échap pour quitter.")):
             b = tk.Button(hb, text=text, command=cmd, bg=BTN, fg=FG, activebackground=BTN_HI, activeforeground=FG,
                           relief="flat", bd=0, padx=10, pady=5, font=self.f["btn"], cursor="hand2", takefocus=0)
@@ -1025,7 +1087,7 @@ class Gui:
     def on_song_change(self):
         s = self.song_var.get()
         if s in self.r.presets_data.get("songs", {}):
-            self.r.apply_phase(s, 0, lock_pedal=True)
+            self.r.apply_phase(s, 0, lock_pedal=False)
             self.refresh_combos()
 
     def on_phase_change(self):
@@ -1034,7 +1096,7 @@ class Gui:
         val = self.phase_var.get()
         for i, _p in enumerate(phases):
             if val.startswith(f"{i + 1}:"):
-                self.r.apply_phase(s, i, lock_pedal=True)
+                self.r.apply_phase(s, i, lock_pedal=False)
                 break
 
     def go_phase(self, delta):
@@ -1043,7 +1105,7 @@ class Gui:
         if not phases:
             return
         idx = max(0, min(len(phases) - 1, int(self.r.state.get("phase_index", 0)) + delta))
-        self.r.apply_phase(s, idx, lock_pedal=True)
+        self.r.apply_phase(s, idx, lock_pedal=False)
         self.refresh_combos()
 
     def new_song(self):
@@ -1052,7 +1114,7 @@ class Gui:
             songs = self.r.presets_data.setdefault("songs", {})
             songs.setdefault(name.strip(), [{
                 "name": "Phase 1", "left": self.r.left, "right": self.r.right,
-                "mode": "STEP", "pedal_target": self.r.pedal_target,
+                "mode": self.r.mode, "pedal_target": self.r.pedal_target,
             }])
             self.r.state["song"] = name.strip()
             self.r.state["phase_index"] = 0
@@ -1200,7 +1262,7 @@ class Gui:
         self.b_bend_range = self._btn(fl, f"±{r.bend_range:.1f} st", r.cycle_bend_range,
                                       "Amplitude Pitch Bend : ±2.0, ±5.0, ±7.0 ou ±12.0 demi-tons.")
         self.b_lock = self._btn(fl, "⚿  Déverr.", self.unlock_pedal,
-                                "Déverrouille la pédale sans la ramener à 0.")
+                                "Déverrouille la pédale manuellement.")
         self._btn(fl, "⚠  PANIC", r.panic, "Coupe toutes les notes (touche Espace).", bg="#4a1c24", fg=BAD)
 
     def _reflow_cards(self):
@@ -1323,7 +1385,6 @@ class Gui:
         txt.configure(state="disabled")
         win.bind("<Escape>", lambda _e: win.destroy())
 
-
     def toggle_fullscreen(self, _event=None):
         self.fullscreen = not self.fullscreen
         self.root.attributes("-fullscreen", self.fullscreen)
@@ -1395,7 +1456,7 @@ class Gui:
             if s["pedal_mode"] == "BEND":
                 cv.itemconfig(self.pedal_text, text=f"pitch fin → {side} · {s['bend_semi'][s['pedal_target']]:+.2f} (±{s['bend_range']:.1f} st){lock_txt}")
             else:
-                cran_txt = f"+{s['pedal_steps']} crans" if not s["pedal_locked"] else "0 cran"
+                cran_txt = f"+{s['pedal_steps']} crans" if s["pedal_steps"] else "0 cran"
                 cv.itemconfig(self.pedal_text, text=f"pédale → {side} · {cran_txt}{lock_txt}")
 
         self._active(self.b_mode, s["mode"] == "TONIC")
