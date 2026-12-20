@@ -27,7 +27,7 @@
   <rect width="1140" height="540" rx="14" fill="url(#bgGrad)" stroke="#2a2f3d" stroke-width="2" />
 
   
-  <text x="40" y="46" fill="#f0b429" font-size="22" font-weight="700" letter-spacing="0.5">♫ TIMBALES ROUTER 2.10 — ARCHITECTURE &amp; CONNECTIQUE MIDI</text>
+  <text x="40" y="46" fill="#f0b429" font-size="22" font-weight="700" letter-spacing="0.5">♫ TIMBALES ROUTER 2.13 — ARCHITECTURE &amp; CONNECTIQUE MIDI</text>
   <text x="40" y="68" fill="#7b8194" font-size="13">Windows : MPS-10 + Chocolate/SINCO → Router Python → loopMIDI (TimbalesLo / TimbalesHi) → 2x Sforzando</text>
 
   
