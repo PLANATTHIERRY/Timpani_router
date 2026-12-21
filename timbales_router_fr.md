@@ -1,10 +1,10 @@
-# Timbales Router (v2.19 — UI 2.0, Dual Output)
+# Timbales Router (v2.21 — UI 2.0, Dual Output)
 
-**Routeur MIDI temps réel en Python pour le jeu d'orchestre sur timbales numériques.** Il relie un **Korg MPS-10** et un pédalier **M-VAVE Chocolate Plus (SINCO)** à **deux instances indépendantes de Sforzando** via deux câbles **loopMIDI** (`TimbalesLo` et `TimbalesHi`) sous Windows (ou deux sorties MIDI sous Linux). L'interface est **bilingue (FR/EN)**, avec une **portée musicale**, un **mode scène tactile** pilotable **mains libres** au pédalier, et s'adapte aux **petits écrans (XGA 1024×768)**.
+**Routeur MIDI temps réel en Python pour le jeu d'orchestre sur timbales numériques.** Il relie un **Korg MPS-10** et un pédalier **M-VAVE Chocolate Plus (SINCO)** à **deux instances indépendantes de Sforzando** via deux câbles **loopMIDI** (`TimbalesLo` et `TimbalesHi`) sous Windows (ou deux sorties MIDI vers **Qsynth / FluidSynth** sous Linux). L'interface est **bilingue (FR/EN)**, avec une **portée musicale**, un **mode scène tactile** pilotable **mains libres** au pédalier, et s'adapte aux **petits écrans (XGA 1024×768)**.
 
 > Autres langues : [English (UK)](timbales_router_en.md)
 
-## Nouveautés (v2.17–v2.19 / UI 2.0)
+## Nouveautés (v2.17–v2.21 / UI 2.0)
 * **Portée musicale** : un bandeau sous les timbales affiche les notes jouées (gauche en ambre, droite en bleu) en clé de fa ou de sol, avec altérations et lignes supplémentaires. Une note creuse en pointillés indique la note définie par la phase courante dès que tu t'en écartes (crans de pédale, ± demi-ton) : la justesse de la phase se contrôle d'un coup d'œil. Bouton `𝄞 Portée`.
 * **Mode scène (`F9`, `🎭 Scène`)** : vue plein fenêtre avec le nom de la phase en très gros, les deux notes en grand, la phase suivante en aperçu, la portée et de grands boutons tactiles (`◀ Précédente`, `Suivante ▶`, `✋ Étouffer G / D`, `⚠ PANIC`). **Glisser à gauche / à droite** pour changer de phase.
 * **Mode mains libres (`🦶 Mains libres`)** : le pédalier Chocolate est dédié à la setlist et aux étouffés (phase précédente/suivante, étouffer G/D ; appuis longs : retour au début de la phase, `PANIC`, étouffer les deux, quitter). Les pads et la pédale d'expression continuent de fonctionner.
@@ -13,6 +13,11 @@
 * **Mise en page compacte pour petits écrans (XGA)** : automatique sous 1000 px de hauteur d'écran — volets sur 3 colonnes, portée masquée par défaut, textes raccourcis sous les timbales, fenêtre adaptée à l'écran. `--compact` / `--normal` forcent la mise en page.
 * **Correction grand écran** : la fenêtre par défaut ne coupe plus la barre d'état (volets sur 3 colonnes, hauteur par défaut de 960 px, hauteur minimale calculée selon le contenu et la portée).
 * **Volet Notes réorganisé (v2.19)** : première rangée `∿ Gliss PAS`, `⏱ Durée`, `⇄ PAS / TONIQUE` ; seconde rangée `▼ G`, `▲ G`, `▼ D`, `▲ D`. Le saut de ligne est forcé, quelle que soit la largeur de la fenêtre.
+* **Choix du son (v2.21)** : bouton `🎵 Son` (volet Équilibre & Diapason) — clic : son suivant, clic droit : son précédent. Le routeur envoie un *Program Change* sur les canaux G et D (programmes `0`, `1` et `47` par défaut), le renvoie à chaque ouverture de port, et le mémorise dans chaque phase. Voir [Changer de son](#changer-de-son-v221).
+* **Corrections (v2.20)** :
+  * **`∿ Gliss PAS` corrigé** : quand une note sonne encore et que tu changes de note avec `▼/▲`, le son glisse maintenant dans le bon sens jusqu'à la nouvelle note et y reste jusqu'au coup suivant (avant, il partait à l'opposé puis revenait à l'ancienne note). Le coup suivant, la fin de la note, un étouffé ou `PANIC` remettent le *pitch bend* à zéro. Pas de glissando si l'écart dépasse la plage de *pitch bend* (`±2.0 st` par défaut) : la nouvelle note sonne au coup suivant.
+  * En mode `⇄ PAS` avec `🔒 Écart LOCK`, les deux timbales glissent ensemble.
+  * Cible de pédale vérifiée avant d'être appliquée (une valeur invalide donne `⊘ Coupée`).
 * **Volets Enregistrement et Équilibre (disposition)** : `■ Stop` est maintenant juste après `▶ Replay` ; dans Équilibre & Diapason, `≈ Rés. vél.` passe sur la rangée du gain `G` et le gain `D` a sa propre rangée.
 * **Repris des v2.14–v2.16**
   * Diapason & accord RPN (`ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`) : `440 / 442 / 443 / 415 Hz`, envoi MIDI ou repère visuel seul, accord via **RPN 1/2** pour garder toute la course du *pitch bend* (bascule possible vers le *pitch bend* ; `ref_tuning_hz` sauvegardé par phase). La plage de *pitch bend* est aussi envoyée au synthé par **RPN 0** à chaque ouverture de port et à chaque changement de plage.
@@ -37,7 +42,7 @@
 
 ```text
 [ Korg MPS-10 ]         (Notes 60/62 frappes, 61/63 étouffement) ──┐
-                                                                   ├──> [ timbales_routeur_2_19.py ]
+                                                                   ├──> [ timbales_routeur_2_21.py ]
 [ M-VAVE Chocolate + ]  (PC 0 à 15 + CC 11 pédale)               ──┘       ├── TimbalesLo (CH 1) -> Sforzando #1 (Gauche)
                                                                            └── TimbalesHi (CH 2) -> Sforzando #2 (Droite)
 ```
@@ -59,11 +64,11 @@
 4. Ouvrir deux instances de **Sforzando** : affecter **`TimbalesLo`** à la première (gauche) et **`TimbalesHi`** à la seconde (droite).
 5. Vérifier les ports détectés :
    ```powershell
-   py -3.12 timbales_routeur_2_19.py --list
+   py -3.12 timbales_routeur_2_21.py --list
    ```
 6. Lancer (ajouter `--compact` si la fenêtre ne tient pas sur ton écran, voir la [section 5](#5-tailles-décran-xga--langue)) :
    ```powershell
-   py -3.12 timbales_routeur_2_19.py
+   py -3.12 timbales_routeur_2_21.py
    ```
 
 ## 3. Référence de l'interface
@@ -81,8 +86,24 @@ Les libellés ci-dessous sont les libellés français ; ils passent en anglais q
 | **`[7]`** | **♯ Gamme** | Gamme (`♯`), tonique (`♩ Ton`), règle d'harmonisation (`⌘`), `🔒 Écart LOCK / 🔓 Écart libre`. |
 | **`[8]`** | **● Enregistrement** | `● Rec`, `▶ Replay`, `■ Stop`, `⇩ .MID`, `AUTO .MID`. |
 | **`[9]`** | **⇅ Pédale** | Cible (`⊘ Coupée`, `◀ Gauche`, `Droite ▶`), mode (`♯ Demi-tons`, `∿ Pitch fin`), `±2.0 st`, `⚿ Déverr.`. |
-| **`[10]`** | **⚖ Équilibre & Diapason** | Rangée 1 : `A=... Hz`, `Offset MIDI`, `Accord : RPN / Bend`. Rangée 2 : gain `G` (`−` / `＋`) et `≈ Rés. vél.`. Rangée 3 : gain `D` (`−` / `＋`). |
+| **`[10]`** | **⚖ Équilibre & Diapason** | Rangée 1 : `A=... Hz`, `Offset MIDI`, `Accord : RPN / Bend`. Rangée 2 : gain `G` (`−` / `＋`) et `≈ Rés. vél.`. Rangée 3 : gain `D` (`−` / `＋`) et `🎵 Son`. |
 | **`[11]`** | **⚡ Actions** | `♪ Test G/D`, `✋ Ét. G/D`, `⟲ Reset`, `⚠ PANIC`, `🦶 Mains libres`, `𝄞 Portée`, `👆 Tactile`. |
+
+### Changer de son (v2.21)
+* **`🎵 Son 1 · P0`** affiche le numéro du son et son programme MIDI. Clic : son suivant ; clic droit : son précédent. Une note qui sonne finit sa résonance dans l'ancien son, le coup suivant prend le nouveau.
+* **Envoi** : *Program Change* sur les canaux 1 et 2, précédé si besoin d'une sélection de banque (`CC 0`, `CC 32`). Il est renvoyé à chaque ouverture de port, en même temps que la plage de *pitch bend* et l'accord.
+* **Phases** : `▣ Sauver` et `＋ Phase` enregistrent le son (`"sound"` dans `presets.json`). Une phase sans son (créée avant la v2.21) garde le son courant. En mode mains libres, le son change donc avec la phase.
+* **Enregistrements** : les changements de son sont enregistrés et rejoués.
+* **Liste des sons** : clé `sounds` dans `state.json`, à éditer routeur fermé. Chaque son accepte `program` (`0`–`127`), et en option `bank` (`CC 0`), `bank_lsb` (`CC 32`) et `name` (libellé affiché à la place de `Son N · Pxx`) :
+  ```json
+  "sounds": [
+    {"program": 0, "name": "Timbales A"},
+    {"program": 1, "name": "Timbales B"},
+    {"program": 47, "name": "GM Timpani"}
+  ]
+  ```
+* **Qsynth (Linux)** : envoi actif par défaut. Si plusieurs `.sf2` sont chargés, donne à chacun un *bank offset* dans `Setup → Soundfonts` et indique `bank` dans la liste ; vérifie que le mode *MIDI Bank Select* de Qsynth correspond (`gs` : `CC 0` seul). La fenêtre `Channels` de Qsynth montre le programme reçu par chaque canal.
+* **Sforzando (Windows)** : envoi **désactivé par défaut** (`send_program`), car Sforzando ne charge pas d'autre `.sfz` par *Program Change* : il s'en sert pour changer d'articulation dans l'instrument chargé. Le bouton change alors seulement l'affichage. `--send-pc` force l'envoi.
 
 ## 4. Mode scène, tactile & mains libres
 
@@ -145,6 +166,7 @@ Le choix de la portée (`𝄞 Portée`) est mémorisé et prime sur la valeur pa
 * `--no-gui` : mode console (logs verbeux, arrêt par `Ctrl+C`).
 * `--compact` : force la mise en page compacte (petits écrans, XGA).
 * `--normal` : force la mise en page normale.
+* `--send-pc` / `--no-send-pc` : force ou coupe l'envoi du *Program Change* du son choisi (par défaut : envoyé sous Linux, pas sous Windows).
 
 ## 7. Mapping matériel (MPS-10 & Chocolate Plus)
 * `Note 60 / 62` : frappes gauche / droite.
@@ -156,4 +178,4 @@ Le choix de la portée (`𝄞 Portée`) est mémorisé et prime sur la valeur pa
 ## 8. Sécurités, raccourcis & persistance
 * **Sécurités** : zone morte `CC 11 <= 5` → `0`, détection de doublon `Lo`/`Hi` sur le même port, remise à zéro des bends au démarrage/changement de phase/`PANIC` (`CC 120` + `CC 123`), verrouillage *pickup* optionnel jusqu'au retour à `0`, notes relâchées et ports fermés à la fermeture de la fenêtre.
 * **Raccourcis** : `Espace` (**PANIC**), `←` / `→` (phases), `F9` (mode scène), `F11` (plein écran), `Échap` (quitte la scène, sinon le plein écran).
-* **Persistance** : `presets.json`, `state.json` (inclut `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, et depuis la v2.17 `lang`, `touch`, `show_staff`), `recordings/session_<timestamp>.json` (avec `meta`) et `.mid`.
+* **Persistance** : `presets.json`, `state.json` (inclut `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, et depuis la v2.17 `lang`, `touch`, `show_staff`, et depuis la v2.21 `sounds`, `sound_index`, `send_program`), `recordings/session_<timestamp>.json` (avec `meta`) et `.mid`.
