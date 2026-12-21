@@ -1,10 +1,10 @@
-# Timbales Router (v2.19 — UI 2.0, Dual Output)
+# Timbales Router (v2.21 — UI 2.0, Dual Output)
 
-**Real-time Python MIDI router for orchestral digital timpani.** Connects a **Korg MPS-10** and an **M-VAVE Chocolate Plus (SINCO)** footswitch to **two independent Sforzando instances** via two **loopMIDI** virtual cables (`TimbalesLo` and `TimbalesHi`) on Windows (or two MIDI output ports on Linux). The interface is **bilingual (FR/EN)**, includes a **music staff**, a **touch-friendly stage mode** with **hands-free** control from the pedalboard, and adapts to **small screens (XGA 1024×768)**.
+**Real-time Python MIDI router for orchestral digital timpani.** Connects a **Korg MPS-10** and an **M-VAVE Chocolate Plus (SINCO)** footswitch to **two independent Sforzando instances** via two **loopMIDI** virtual cables (`TimbalesLo` and `TimbalesHi`) on Windows (or two MIDI output ports to **Qsynth / FluidSynth** on Linux). The interface is **bilingual (FR/EN)**, includes a **music staff**, a **touch-friendly stage mode** with **hands-free** control from the pedalboard, and adapts to **small screens (XGA 1024×768)**.
 
 > Other languages: [Français](timbales_router_fr.md)
 
-## What's new (v2.17–v2.19 / UI 2.0)
+## What's new (v2.17–v2.21 / UI 2.0)
 * **Music staff**: a band under the drums shows the notes being played (left in amber, right in blue) in bass or treble clef, with accidentals and ledger lines. A hollow dashed note marks the note defined by the current phase whenever you have moved away from it (pedal steps, ± semitone), so you can check the phase's intonation at a glance. Toggle with `𝄞 Staff`.
 * **Stage mode (`F9`, `🎭 Stage`)**: full-window view with the phase name very large, both notes in big type, the next phase as a preview, the staff, and large touch buttons (`◀ Previous`, `Next ▶`, `✋ Mute L / R`, `⚠ PANIC`). **Swipe left/right** to change phase.
 * **Hands-free mode (`🦶 Hands-free`)**: the Chocolate pedalboard is dedicated to the setlist and mutes (previous/next phase, mute L/R; long presses for phase restart, `PANIC`, mute both, exit). Pads and expression pedal keep working.
@@ -13,6 +13,11 @@
 * **Compact layout for small screens (XGA)**: automatic below 1000 px of screen height — cards on 3 columns, staff hidden by default, shorter texts under the drums, window sized to the screen. `--compact` / `--normal` force the layout.
 * **Large-screen fix**: the default window no longer cuts off the status bar (3-column cards, 960 px default height, minimum height set from the content and the staff).
 * **Notes card reorganised (v2.19)**: first row `∿ Gliss STEP`, `⏱ Length`, `⇄ STEP / TONIC`; second row `▼ L`, `▲ L`, `▼ R`, `▲ R`. The row break is forced, whatever the window width.
+* **Sound selection (v2.21)**: `🎵 Sound` button (Balance & Pitch card) — click: next sound, right-click: previous sound. The router sends a *Program Change* on the L and R channels (programs `0`, `1` and `47` by default), sends it again whenever a port opens, and stores it in each phase. See [Changing sound](#changing-sound-v221).
+* **Fixes (v2.20)**:
+  * **`∿ Gliss STEP` fixed**: when a note is still ringing and you change note with `▼/▲`, the sound now glides in the right direction to the new note and stays there until the next stroke (previously it went the opposite way, then fell back to the old note). The next stroke, the end of the note, a mute or `PANIC` resets the *pitch bend* to zero. No glide if the interval exceeds the *pitch bend* range (`±2.0 st` by default): the new note sounds on the next stroke.
+  * In `⇄ STEP` mode with `🔒 Interval LOCK`, both drums glide together.
+  * Pedal target checked before it is applied (an invalid value gives `⊘ Off`).
 * **Recording and Balance cards (layout)**: `■ Stop` now sits right after `▶ Replay`; in Balance & Pitch, `≈ Vel. res.` moves to the `Gain L` row and `Gain R` gets its own row.
 * **Carried over from v2.14–v2.16**
   * Reference tuning & RPN (`ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`): `440 / 442 / 443 / 415 Hz`, MIDI output or visual marker only, tuning sent via **RPN 1/2** to keep the full *pitch bend* travel (*pitch bend* fallback available; `ref_tuning_hz` saved per phase). The pitch bend range is also sent to the synth via **RPN 0** whenever a port opens or the range changes.
@@ -37,7 +42,7 @@
 
 ```text
 [ Korg MPS-10 ]         (Notes 60/62 hits, 61/63 mute)   ──┐
-                                                           ├──> [ timbales_routeur_2_19.py ]
+                                                           ├──> [ timbales_routeur_2_21.py ]
 [ M-VAVE Chocolate + ]  (PC 0 to 15 + CC 11 pedal)       ──┘       ├── TimbalesLo (CH 1) -> Sforzando #1 (Left)
                                                                    └── TimbalesHi (CH 2) -> Sforzando #2 (Right)
 ```
@@ -59,11 +64,11 @@
 4. Open two instances of **Sforzando**: assign **`TimbalesLo`** to the first (left) and **`TimbalesHi`** to the second (right).
 5. Verify detected ports:
    ```powershell
-   py -3.12 timbales_routeur_2_19.py --list
+   py -3.12 timbales_routeur_2_21.py --list
    ```
 6. Launch (add `--compact` if the window does not fit your screen, see [section 5](#5-screen-sizes-xga--language)):
    ```powershell
-   py -3.12 timbales_routeur_2_19.py
+   py -3.12 timbales_routeur_2_21.py
    ```
 
 ## 3. Interface reference
@@ -81,8 +86,24 @@ Button labels below are the English ones; the French labels are shown when you s
 | **`[7]`** | **♯ Scale** | Scale (`♯`), root (`♩ Key`), harmonisation rule (`⌘`), `🔓 Free interval / 🔒 Interval LOCK`. |
 | **`[8]`** | **● Recording** | `● Rec`, `▶ Replay`, `■ Stop`, `⇩ .MID`, `AUTO .MID`. |
 | **`[9]`** | **⇅ Pedal** | Target (`⊘ Off`, `◀ Left`, `Right ▶`), mode (`♯ Semitones`, `∿ Fine pitch`), `±2.0 st`, `⚿ Unlock`. |
-| **`[10]`** | **⚖ Balance & Pitch** | Row 1: `A=... Hz`, `Offset MIDI`, `Tuning: RPN / Bend`. Row 2: `Gain L` (`−` / `＋`) and `≈ Vel. res.`. Row 3: `Gain R` (`−` / `＋`). |
+| **`[10]`** | **⚖ Balance & Pitch** | Row 1: `A=... Hz`, `Offset MIDI`, `Tuning: RPN / Bend`. Row 2: `Gain L` (`−` / `＋`) and `≈ Vel. res.`. Row 3: `Gain R` (`−` / `＋`) and `🎵 Sound`. |
 | **`[11]`** | **⚡ Actions** | `♪ Test L/R`, `✋ Mute L/R`, `⟲ Reset`, `⚠ PANIC`, `🦶 Hands-free`, `𝄞 Staff`, `👆 Touch`. |
+
+### Changing sound (v2.21)
+* **`🎵 Sound 1 · P0`** shows the sound number and its MIDI program. Click: next sound; right-click: previous sound. A ringing note finishes its decay in the old sound; the next stroke uses the new one.
+* **Sending**: *Program Change* on channels 1 and 2, preceded where needed by a bank select (`CC 0`, `CC 32`). It is sent again whenever a port opens, together with the *pitch bend* range and the tuning.
+* **Phases**: `▣ Save` and `＋ Phase` store the sound (`"sound"` in `presets.json`). A phase without a sound (created before v2.21) keeps the current sound. In hands-free mode, the sound therefore changes with the phase.
+* **Recordings**: sound changes are recorded and replayed.
+* **Sound list**: `sounds` key in `state.json`, to edit while the router is closed. Each sound takes `program` (`0`–`127`), and optionally `bank` (`CC 0`), `bank_lsb` (`CC 32`) and `name` (label shown instead of `Sound N · Pxx`):
+  ```json
+  "sounds": [
+    {"program": 0, "name": "Timpani A"},
+    {"program": 1, "name": "Timpani B"},
+    {"program": 47, "name": "GM Timpani"}
+  ]
+  ```
+* **Qsynth (Linux)**: sending is on by default. If several `.sf2` files are loaded, give each one a *bank offset* in `Setup → Soundfonts` and set `bank` in the list; check that Qsynth's *MIDI Bank Select* mode matches (`gs`: `CC 0` only). Qsynth's `Channels` window shows the program received on each channel.
+* **Sforzando (Windows)**: sending is **off by default** (`send_program`), because Sforzando does not load another `.sfz` on *Program Change*: it uses it to switch articulation within the loaded instrument. The button then only changes the display. `--send-pc` forces sending.
 
 ## 4. Stage mode, touch & hands-free
 
@@ -145,6 +166,7 @@ The staff choice (`𝄞 Staff`) is saved and takes priority over the default. If
 * `--no-gui`: console mode (verbose logs, exit with `Ctrl+C`).
 * `--compact`: forces the compact layout (small screens, XGA).
 * `--normal`: forces the normal layout.
+* `--send-pc` / `--no-send-pc`: forces or disables sending the selected sound's *Program Change* (default: sent on Linux, not on Windows).
 
 ## 7. Hardware mapping (MPS-10 & Chocolate Plus)
 * `Note 60 / 62`: left / right hits.
@@ -156,4 +178,4 @@ The staff choice (`𝄞 Staff`) is saved and takes priority over the default. If
 ## 8. Safety, shortcuts & persistence
 * **Safety**: `CC 11 <= 5` deadzone → `0`, duplicate `Lo`/`Hi` port guard, forced bend reset on startup/phase change/`PANIC` (`CC 120` + `CC 123`), optional *pickup* lock until pedal returns to `0`, notes released and ports closed when the window closes.
 * **Shortcuts**: `Space` (**PANIC**), `←` / `→` (phases), `F9` (stage mode), `F11` (full screen), `Esc` (leave stage mode, otherwise leave full screen).
-* **Persistence**: `presets.json`, `state.json` (including `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, and since v2.17 `lang`, `touch`, `show_staff`), `recordings/session_<timestamp>.json` (with `meta`) and `.mid`.
+* **Persistence**: `presets.json`, `state.json` (including `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, and since v2.17 `lang`, `touch`, `show_staff`, and since v2.21 `sounds`, `sound_index`, `send_program`), `recordings/session_<timestamp>.json` (with `meta`) and `.mid`.
