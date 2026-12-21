@@ -1,30 +1,41 @@
-# Timbales Router (v2.16 — UI 2.0, Dual Output)
+# Timbales Router (v2.18 — UI 2.0, Dual Output)
 
-**Real-time Python MIDI router for orchestral digital timpani.** Connects a **Korg MPS-10** and an **M-VAVE Chocolate Plus (SINCO)** footswitch to **two independent Sforzando instances** via two **loopMIDI** virtual cables (`TimbalesLo` and `TimbalesHi`) on Windows (or two MIDI output ports on Linux).
+**Real-time Python MIDI router for orchestral digital timpani.** Connects a **Korg MPS-10** and an **M-VAVE Chocolate Plus (SINCO)** footswitch to **two independent Sforzando instances** via two **loopMIDI** virtual cables (`TimbalesLo` and `TimbalesHi`) on Windows (or two MIDI output ports on Linux). The interface is **bilingual (FR/EN)**, includes a **music staff**, a **touch-friendly stage mode** with **hands-free** control from the pedalboard, and adapts to **small screens (XGA 1024×768)**.
 
 > Other languages: [Français](timbales_router_fr.md)
 
-## What's new (v2.14–v2.16 / UI 2.0)
-* **Reference tuning & RPN support (`ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`)**: cycles `440`, `442`, `443`, `415 Hz`, toggle between MIDI output and visual reference only, and sends tuning via **RPN 1/2** (coarse/fine) to preserve full *pitch bend* travel (with optional *pitch bend* fallback and per-phase `ref_tuning_hz` persistence).
-* **Per-drum gain & velocity resonance compensation (`gain_left`, `gain_right`, `vel_resonance_comp`)**: adjusts velocity gain (`0.5×` to `1.5×`, `0.1×` step) and scales note duration by velocity (`0.65×` pp → `1.35×` ff, bypassed on fast rolls `< 0.18s`).
-* **Explicit note-off tracking (`sounding`)**: tracks actively sounding notes per drum so mutes and `∞` sustain release cleanly, paired with `CC 120` / `CC 123` on `PANIC`.
-* **Session metadata & self-contained `.MID` export**: JSON recordings store `meta` (`bend_range`, `tuning_semi`, `tuning_rpn`, `ref_tuning_hz`); `.MID` exports embed RPN bend range and tuning on each track.
-* **Reorganized UI cards**: added **⚖ Équilibre & Diapason** and **⚡ Actions** (tests, mutes, `Reset`, `PANIC`), plus a tuning chip in the header.
-* **Carried over from v2.10+**: dual `TimbalesLo` / `TimbalesHi` output, harmonization & `🔒 Écart LOCK`, `∿ Gliss PAS`, `⏱ Durée` (`0.5s`..`8.0s` or `∞ Ét.`), automatic (`AUTO .MID`) and manual (`⇩ .MID`) MIDI export.
+## What's new (v2.17–v2.18 / UI 2.0)
+* **Music staff**: a band under the drums shows the notes being played (left in amber, right in blue) in bass or treble clef, with accidentals and ledger lines. A hollow dashed note marks the note defined by the current phase whenever you have moved away from it (pedal steps, ± semitone), so you can check the phase's intonation at a glance. Toggle with `𝄞 Staff`.
+* **Stage mode (`F9`, `🎭 Stage`)**: full-window view with the phase name very large, both notes in big type, the next phase as a preview, the staff, and large touch buttons (`◀ Previous`, `Next ▶`, `✋ Mute L / R`, `⚠ PANIC`). **Swipe left/right** to change phase.
+* **Hands-free mode (`🦶 Hands-free`)**: the Chocolate pedalboard is dedicated to the setlist and mutes (previous/next phase, mute L/R; long presses for phase restart, `PANIC`, mute both, exit). Pads and expression pedal keep working.
+* **Touch mode (`👆 Touch`)**: enlarged buttons in the main window.
+* **Bilingual interface (FR/EN)**: `🌐 English` / `🌐 Français` switches buttons, tooltips, help, status messages, note names (`Do Ré Mi…` ↔ `C D E…`), intervals and scale names. The choice is saved. Song and phase names are left as you typed them.
+* **Compact layout for small screens (XGA)**: automatic below 1000 px of screen height — cards on 3 columns, staff hidden by default, shorter texts under the drums, window sized to the screen. `--compact` / `--normal` force the layout.
+* **Large-screen fix**: the default window no longer cuts off the status bar (3-column cards, 960 px default height, minimum height set from the content and the staff).
+* **Carried over from v2.14–v2.16**
+  * Reference tuning & RPN (`ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`): `440 / 442 / 443 / 415 Hz`, MIDI output or visual marker only, tuning sent via **RPN 1/2** to keep the full *pitch bend* travel (*pitch bend* fallback available; `ref_tuning_hz` saved per phase). The pitch bend range is also sent to the synth via **RPN 0** whenever a port opens or the range changes.
+  * Per-drum gain & velocity resonance compensation (`gain_left`, `gain_right`, `vel_resonance_comp`): `0.5×` to `1.5×` in `0.1×` steps; note length scaled by velocity (`0.65×` pp → `1.35×` ff, bypassed on fast rolls `< 0.18s`).
+  * Explicit note-off tracking (`sounding`) so mutes and `∞` sustain release cleanly; `PANIC` sends `CC 120` + `CC 123`.
+  * `STEP` pedal climbs **within the scale**, drum by drum (also with `🔒 Interval LOCK`).
+  * Replay plays the **recorded notes, velocities and lengths** (no double gain).
+  * Session metadata & self-contained `.MID`: JSON recordings store `meta` (`bend_range`, `tuning_semi`, `tuning_rpn`, `ref_tuning_hz`); `.MID` files embed RPN bend range and tuning on each track.
+  * Dual `TimbalesLo` / `TimbalesHi` output, harmonisation & `🔒 Interval LOCK`, `∿ Gliss STEP`, `⏱ Length` (`0.5s`..`8.0s` or `∞ Hold`), automatic (`AUTO .MID`) and manual (`⇩ .MID`) MIDI export.
 
 ## Contents
 1. [Architecture & routing](#1-architecture--routing)
 2. [Installation & launch (Windows)](#2-installation--launch-windows)
 3. [Interface reference](#3-interface-reference)
-4. [Command-line options (CLI)](#4-command-line-options-cli)
-5. [Hardware mapping (MPS-10 & Chocolate Plus)](#5-hardware-mapping-mps-10--chocolate-plus)
-6. [Safety, shortcuts & persistence](#6-safety-shortcuts--persistence)
+4. [Stage mode, touch & hands-free](#4-stage-mode-touch--hands-free)
+5. [Screen sizes (XGA) & language](#5-screen-sizes-xga--language)
+6. [Command-line options (CLI)](#6-command-line-options-cli)
+7. [Hardware mapping (MPS-10 & Chocolate Plus)](#7-hardware-mapping-mps-10--chocolate-plus)
+8. [Safety, shortcuts & persistence](#8-safety-shortcuts--persistence)
 
 ## 1. Architecture & routing
 
 ```text
 [ Korg MPS-10 ]         (Notes 60/62 hits, 61/63 mute)   ──┐
-                                                           ├──> [ timbales_routeur_2_16.py ]
+                                                           ├──> [ timbales_routeur_2_18.py ]
 [ M-VAVE Chocolate + ]  (PC 0 to 15 + CC 11 pedal)       ──┘       ├── TimbalesLo (CH 1) -> Sforzando #1 (Left)
                                                                    └── TimbalesHi (CH 2) -> Sforzando #2 (Right)
 ```
@@ -32,11 +43,11 @@
 * **Left drum**: hit note `60` (mute: `61`), **MIDI channel 1** (`LEFT_CH = 0`), output `TimbalesLo`.
 * **Right drum**: hit note `62` (mute: `63`), **MIDI channel 2** (`RIGHT_CH = 1`), output `TimbalesHi`.
 * **Expression pedal**: `CC 11` (`STEP` offsets `0..+7` in scale or `BEND` fine pitch `±2.0 / 5.0 / 7.0 / 12.0 st`).
-* **Monitored range**: MIDI notes `38` to `57` (highlighted in red outside it).
+* **Monitored range**: MIDI notes `38` to `57` (highlighted in red outside it, on the drums, the staff and the stage view).
 
 ## 2. Installation & launch (Windows)
 
-1. Install **Python 3.12 (64-bit)** (`tkinter` included).
+1. Install **Python 3.12 (64-bit)** (`tkinter` included; on Linux: `sudo apt install python3-tk`).
 2. Install dependencies:
    ```powershell
    py -3.12 -m pip install --upgrade pip
@@ -46,37 +57,101 @@
 4. Open two instances of **Sforzando**: assign **`TimbalesLo`** to the first (left) and **`TimbalesHi`** to the second (right).
 5. Verify detected ports:
    ```powershell
-   py -3.12 timbales_routeur_2_16.py --list
+   py -3.12 timbales_routeur_2_18.py --list
+   ```
+6. Launch (add `--compact` if the window does not fit your screen, see [section 5](#5-screen-sizes-xga--language)):
+   ```powershell
+   py -3.12 timbales_routeur_2_18.py
    ```
 
 ## 3. Interface reference
 
+Button labels below are the English ones; the French labels are shown when you switch language (`🌐`).
+
 | Area | Name | Main purpose |
 | :--- | :--- | :--- |
-| **`[1]`** | **Header** | Clickable port chips **`G·LO`**, **`D·HI`**, **`MPS`**, **`CHOC`**, tuning chip `A=... Hz`, `REC / REPLAY / PRÊT` badge, `? Aide`, `⛶ Plein écran`. |
-| **`[2]`** | **♪ Morceau & phases** | Song/phase selector, `◀ ▶`, `▣ Sauver`, `＋ Phase`, `♪ Titre`, `✎ Renom.`, `⇧ Export`, `⇩ Import`. |
-| **`[3]`** | **Left & right drums** | Animated drums (effective note, `+N crans`, `bend`, `✋ ÉTOUFFÉ` flash, pedal badge). |
+| **`[1]`** | **Header** | Clickable port chips **`L·LO`**, **`R·HI`**, **`MPS`**, **`CHOC`**, tuning chip `A=... Hz`, `REC / REPLAY / READY / HANDS-FREE` badge, `🎭 Stage`, `🌐 Français`, `? Help`, `⛶ Fullscreen`. |
+| **`[2]`** | **♪ Song & phases** | Song/phase selector, `◀ ▶`, `▣ Save`, `＋ Phase`, `♪ Title`, `✎ Rename`, `⇧ Export`, `⇩ Import`. |
+| **`[3]`** | **Left & right drums** | Animated drums (effective note, `+N` steps, `bend`, `✋ MUTED` flash, pedal badge). On small screens the line under the note is shortened (`57 (+4)`). |
 | **`[4]`** | **Pedal gauge (`CC 11`)** | `0..127` position, active `STEP` offset or `BEND` value, lock status. |
-| **`[5]`** | **♪ Notes** | `⇄ PAS / TONIQUE`, `▼/▲ G/D`, `∿ Gliss PAS`, `⏱ Durée`. |
-| **`[6]`** | **♯ Gamme** | Scale (`♯`), root (`♩ Ton`), harmonization rule (`⌘`), `🔒 Écart LOCK / 🔓 Écart libre`. |
-| **`[7]`** | **● Enregistrement** | `● Rec`, `▶ Replay`, `⇩ .MID`, `AUTO .MID`, `■ Stop`. |
-| **`[8]`** | **⇅ Pédale** | Target (`⊘ Coupée`, `◀ Gauche`, `Droite ▶`), mode (`♯ Demi-tons`, `∿ Pitch fin`), `±2.0 st`, `⚿ Déverr.`. |
-| **`[9]`** | **⚖ Équilibre & Diapason** | `A=... Hz`, `Offset MIDI`, `Accord : RPN / Bend`, `≈ Rés. vél.`, `G` and `D` gains (`−` / `＋`). |
-| **`[10]`** | **⚡ Actions** | `♪ Test G/D`, `✋ Ét. G/D`, `⟲ Reset`, `⚠ PANIC`. |
+| **`[5]`** | **𝄞 Staff** | Notes being played (amber = left, blue = right, red = out of range), hollow dashed note = phase note, interval name (top left), tuning offset (top right). See [section 4](#4-stage-mode-touch--hands-free). |
+| **`[6]`** | **♪ Notes** | `⇄ STEP / TONIC`, `▼/▲ L/R`, `∿ Gliss STEP`, `⏱ Length`. |
+| **`[7]`** | **♯ Scale** | Scale (`♯`), root (`♩ Key`), harmonisation rule (`⌘`), `🔓 Free interval / 🔒 Interval LOCK`. |
+| **`[8]`** | **● Recording** | `● Rec`, `▶ Replay`, `⇩ .MID`, `AUTO .MID`, `■ Stop`. |
+| **`[9]`** | **⇅ Pedal** | Target (`⊘ Off`, `◀ Left`, `Right ▶`), mode (`♯ Semitones`, `∿ Fine pitch`), `±2.0 st`, `⚿ Unlock`. |
+| **`[10]`** | **⚖ Balance & Pitch** | `A=... Hz`, `Offset MIDI`, `Tuning: RPN / Bend`, `≈ Vel. res.`, `Gain L` and `Gain R` (`−` / `＋`). |
+| **`[11]`** | **⚡ Actions** | `♪ Test L/R`, `✋ Mute L/R`, `⟲ Reset`, `⚠ PANIC`, `🦶 Hands-free`, `𝄞 Staff`, `👆 Touch`. |
 
-## 4. Command-line options (CLI)
+## 4. Stage mode, touch & hands-free
+
+### Stage mode
+Open it with `🎭 Stage` or **`F9`**; leave with `✕ Exit stage` or **`Esc`**.
+
+* **Top bar**: `🦶 Hands-free` button, song name (with `● REC` while recording), `✕ Exit stage`.
+* **Centre**: phase name (very large), position `n / total`, left and right notes in big type, interval name, next phase (`Next: …` or `End of song`).
+* **Staff** under the notes, and three rows of large buttons: `◀ Previous` / `Next ▶`, then `✋ Mute L` / `⚠ PANIC` / `✋ Mute R`.
+* **Swipe**: a mostly horizontal drag of at least 60 px and at least 12 % of the width changes phase — **left = next, right = previous**. It also works on the drums area of the main window. Vertical gestures are ignored.
+* The first/last phase of a song is never wrapped: pressing past the end only logs `Last phase of the song` / `First phase of the song`.
+
+### Hands-free mode
+`🦶 Hands-free` (in **⚡ Actions** or in the stage top bar) dedicates the Chocolate pedalboard to the setlist and opens the stage view. The `HANDS-FREE` badge appears in the header. The mode is **not saved** between launches.
+
+| Chocolate message | Press | Action |
+| :--- | :--- | :--- |
+| `PC 0` (button A) | short | previous phase |
+| `PC 1` (button B) | short | next phase |
+| `PC 2` (button C) | short | mute left drum |
+| `PC 3` (button D) | short | mute right drum |
+| `PC 4` (button A) | long | restart the current phase |
+| `PC 5` (button B) | long | `PANIC` |
+| `PC 6` (button C) | long | mute both drums |
+| `PC 7` (button D) | long | leave hands-free |
+
+`PC 8–15` are ignored while the mode is active. The pads (`MPS`) and the expression pedal (`CC 11`) work as usual. Outside hands-free mode the pedalboard recovers its normal mapping ([section 7](#7-hardware-mapping-mps-10--chocolate-plus)).
+
+### Staff
+* **Clef**: treble clef when the highest of the two notes is at or above MIDI `62` (D4), bass clef otherwise.
+* **Filled notes**: effective notes (pedal offset included), labelled `L Bb2` / `R F3` (`G` / `D` in French). Red = outside `38`–`57`.
+* **Hollow dashed note, labelled `phase`**: the note stored in the current phase, shown only when the played note differs from it.
+* **Top left**: interval name. **Top right**: tuning offset, e.g. `A=442 Hz · +8 ct` (or `(marker)` when the offset is visual only); hidden at `440 Hz`.
+* **Clef symbol**: it uses the *Segoe UI Symbol* font; without it a text label (`F` / `G`, or `Fa` / `Sol`) replaces it. If the symbol is misplaced on your system, adjust `CLEF_DY` near `StaffView` in the script.
+
+### Touch mode
+`👆 Touch` enlarges the padding of every button of the main window (×1.5, ×1.25 in compact layout). On a small screen prefer the **stage mode**, which is designed for touch.
+
+## 5. Screen sizes (XGA) & language
+
+### Layouts
+| | **Compact** | **Normal** |
+| :--- | :--- | :--- |
+| **Chosen when** | screen height `< 1000 px` (XGA 1024×768, laptops), or `--compact` | taller screens, or `--normal` |
+| **Default window** | screen size minus margins (e.g. 1016×700 on XGA), top-left | 1120×960 |
+| **Minimum height** | about 625 px (about 700 px with the staff) | about 780 px (about 900 px with the staff) |
+| **Staff** | hidden by default (shown with `𝄞 Staff`), shorter band | shown by default |
+| **Cards** | 3 columns from 940 px wide, then 2, then 1 | same |
+| **Footer** | no shortcut line | shortcut line shown |
+
+The staff choice (`𝄞 Staff`) is saved and takes priority over the default. If the window does not fit (for example with Windows display scaling at 125–150 %), start with `--compact`.
+
+### Language
+`🌐 English` / `🌐 Français` rebuilds the whole interface in the other language and saves the choice (`lang` in `state.json`). Note names follow the language (`Sib2` ↔ `Bb2`, `Do` ↔ `C`). Song names, phase names and file names are never translated.
+
+## 6. Command-line options (CLI)
 * `--list`: lists MIDI inputs/outputs and exits.
 * `--lo` / `--hi`: left/right output port filters (default: `TimbalesLo` / `TimbalesHi`).
 * `--mps` / `--choc`: hardware input port filters.
 * `--no-gui`: console mode (verbose logs, exit with `Ctrl+C`).
+* `--compact`: forces the compact layout (small screens, XGA).
+* `--normal`: forces the normal layout.
 
-## 5. Hardware mapping (MPS-10 & Chocolate Plus)
+## 7. Hardware mapping (MPS-10 & Chocolate Plus)
 * `Note 60 / 62`: left / right hits.
 * `Note 61 / 63`: mute left / right drum (explicit `note_off` + `CC 123`).
 * `CC 11`: expression pedal.
-* `PC 0–3`: presets or steps depending on mode; `PC 4–7`: long presses (`PAS/TONIQUE`, `Reset`, pedal target L/R); `PC 8–11`: R/L steps; `PC 12–13`: fine pitch L/R; `PC 14`: toggle `STEP`/`BEND`; `PC 15`: return to `STEP`.
+* `PC 0–3`: presets or steps depending on mode; `PC 4–7`: long presses (`STEP/TONIC`, `Reset`, pedal target L/R); `PC 8–11`: R/L steps; `PC 12–13`: fine pitch L/R; `PC 14`: toggle `STEP`/`BEND`; `PC 15`: return to `STEP`.
+* **In hands-free mode** `PC 0–7` change meaning and `PC 8–15` are ignored: see the table in [section 4](#4-stage-mode-touch--hands-free).
 
-## 6. Safety, shortcuts & persistence
-* **Safety**: `CC 11 <= 5` deadzone → `0`, duplicate `Lo`/`Hi` port guard, forced bend reset on startup/phase change/`PANIC` (`CC 120` + `CC 123`), optional *pickup* lock until pedal returns to `0`.
-* **Shortcuts**: `Space` (**PANIC**), `←` / `→` (phases), `F11` / `Esc` (full screen).
-* **Persistence**: `presets.json`, `state.json` (including `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, etc.), `recordings/session_<timestamp>.json` (with `meta`) and `.mid`.
+## 8. Safety, shortcuts & persistence
+* **Safety**: `CC 11 <= 5` deadzone → `0`, duplicate `Lo`/`Hi` port guard, forced bend reset on startup/phase change/`PANIC` (`CC 120` + `CC 123`), optional *pickup* lock until pedal returns to `0`, notes released and ports closed when the window closes.
+* **Shortcuts**: `Space` (**PANIC**), `←` / `→` (phases), `F9` (stage mode), `F11` (full screen), `Esc` (leave stage mode, otherwise leave full screen).
+* **Persistence**: `presets.json`, `state.json` (including `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, and since v2.17 `lang`, `touch`, `show_staff`), `recordings/session_<timestamp>.json` (with `meta`) and `.mid`.
