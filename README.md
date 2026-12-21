@@ -1,10 +1,10 @@
-# Timbales Router (v2.18 — UI 2.0, Dual Output)
+# Timbales Router (v2.19 — UI 2.0, Dual Output)
 
 **Real-time Python MIDI router for orchestral digital timpani.** Connects a **Korg MPS-10** and an **M-VAVE Chocolate Plus (SINCO)** footswitch to **two independent Sforzando instances** via two **loopMIDI** virtual cables (`TimbalesLo` and `TimbalesHi`) on Windows (or two MIDI output ports on Linux). The interface is **bilingual (FR/EN)**, includes a **music staff**, a **touch-friendly stage mode** with **hands-free** control from the pedalboard, and adapts to **small screens (XGA 1024×768)**.
 
 > Other languages: [Français](timbales_router_fr.md)
 
-## What's new (v2.17–v2.18 / UI 2.0)
+## What's new (v2.17–v2.19 / UI 2.0)
 * **Music staff**: a band under the drums shows the notes being played (left in amber, right in blue) in bass or treble clef, with accidentals and ledger lines. A hollow dashed note marks the note defined by the current phase whenever you have moved away from it (pedal steps, ± semitone), so you can check the phase's intonation at a glance. Toggle with `𝄞 Staff`.
 * **Stage mode (`F9`, `🎭 Stage`)**: full-window view with the phase name very large, both notes in big type, the next phase as a preview, the staff, and large touch buttons (`◀ Previous`, `Next ▶`, `✋ Mute L / R`, `⚠ PANIC`). **Swipe left/right** to change phase.
 * **Hands-free mode (`🦶 Hands-free`)**: the Chocolate pedalboard is dedicated to the setlist and mutes (previous/next phase, mute L/R; long presses for phase restart, `PANIC`, mute both, exit). Pads and expression pedal keep working.
@@ -12,6 +12,8 @@
 * **Bilingual interface (FR/EN)**: `🌐 English` / `🌐 Français` switches buttons, tooltips, help, status messages, note names (`Do Ré Mi…` ↔ `C D E…`), intervals and scale names. The choice is saved. Song and phase names are left as you typed them.
 * **Compact layout for small screens (XGA)**: automatic below 1000 px of screen height — cards on 3 columns, staff hidden by default, shorter texts under the drums, window sized to the screen. `--compact` / `--normal` force the layout.
 * **Large-screen fix**: the default window no longer cuts off the status bar (3-column cards, 960 px default height, minimum height set from the content and the staff).
+* **Notes card reorganised (v2.19)**: first row `∿ Gliss STEP`, `⏱ Length`, `⇄ STEP / TONIC`; second row `▼ L`, `▲ L`, `▼ R`, `▲ R`. The row break is forced, whatever the window width.
+* **Recording and Balance cards (layout)**: `■ Stop` now sits right after `▶ Replay`; in Balance & Pitch, `≈ Vel. res.` moves to the `Gain L` row and `Gain R` gets its own row.
 * **Carried over from v2.14–v2.16**
   * Reference tuning & RPN (`ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`): `440 / 442 / 443 / 415 Hz`, MIDI output or visual marker only, tuning sent via **RPN 1/2** to keep the full *pitch bend* travel (*pitch bend* fallback available; `ref_tuning_hz` saved per phase). The pitch bend range is also sent to the synth via **RPN 0** whenever a port opens or the range changes.
   * Per-drum gain & velocity resonance compensation (`gain_left`, `gain_right`, `vel_resonance_comp`): `0.5×` to `1.5×` in `0.1×` steps; note length scaled by velocity (`0.65×` pp → `1.35×` ff, bypassed on fast rolls `< 0.18s`).
@@ -35,7 +37,7 @@
 
 ```text
 [ Korg MPS-10 ]         (Notes 60/62 hits, 61/63 mute)   ──┐
-                                                           ├──> [ timbales_routeur_2_18.py ]
+                                                           ├──> [ timbales_routeur_2_19.py ]
 [ M-VAVE Chocolate + ]  (PC 0 to 15 + CC 11 pedal)       ──┘       ├── TimbalesLo (CH 1) -> Sforzando #1 (Left)
                                                                    └── TimbalesHi (CH 2) -> Sforzando #2 (Right)
 ```
@@ -57,11 +59,11 @@
 4. Open two instances of **Sforzando**: assign **`TimbalesLo`** to the first (left) and **`TimbalesHi`** to the second (right).
 5. Verify detected ports:
    ```powershell
-   py -3.12 timbales_routeur_2_18.py --list
+   py -3.12 timbales_routeur_2_19.py --list
    ```
 6. Launch (add `--compact` if the window does not fit your screen, see [section 5](#5-screen-sizes-xga--language)):
    ```powershell
-   py -3.12 timbales_routeur_2_18.py
+   py -3.12 timbales_routeur_2_19.py
    ```
 
 ## 3. Interface reference
@@ -75,11 +77,11 @@ Button labels below are the English ones; the French labels are shown when you s
 | **`[3]`** | **Left & right drums** | Animated drums (effective note, `+N` steps, `bend`, `✋ MUTED` flash, pedal badge). On small screens the line under the note is shortened (`57 (+4)`). |
 | **`[4]`** | **Pedal gauge (`CC 11`)** | `0..127` position, active `STEP` offset or `BEND` value, lock status. |
 | **`[5]`** | **𝄞 Staff** | Notes being played (amber = left, blue = right, red = out of range), hollow dashed note = phase note, interval name (top left), tuning offset (top right). See [section 4](#4-stage-mode-touch--hands-free). |
-| **`[6]`** | **♪ Notes** | `⇄ STEP / TONIC`, `▼/▲ L/R`, `∿ Gliss STEP`, `⏱ Length`. |
+| **`[6]`** | **♪ Notes** | Row 1: `∿ Gliss STEP`, `⏱ Length`, `⇄ STEP / TONIC`. Row 2: `▼/▲ L/R`. |
 | **`[7]`** | **♯ Scale** | Scale (`♯`), root (`♩ Key`), harmonisation rule (`⌘`), `🔓 Free interval / 🔒 Interval LOCK`. |
-| **`[8]`** | **● Recording** | `● Rec`, `▶ Replay`, `⇩ .MID`, `AUTO .MID`, `■ Stop`. |
+| **`[8]`** | **● Recording** | `● Rec`, `▶ Replay`, `■ Stop`, `⇩ .MID`, `AUTO .MID`. |
 | **`[9]`** | **⇅ Pedal** | Target (`⊘ Off`, `◀ Left`, `Right ▶`), mode (`♯ Semitones`, `∿ Fine pitch`), `±2.0 st`, `⚿ Unlock`. |
-| **`[10]`** | **⚖ Balance & Pitch** | `A=... Hz`, `Offset MIDI`, `Tuning: RPN / Bend`, `≈ Vel. res.`, `Gain L` and `Gain R` (`−` / `＋`). |
+| **`[10]`** | **⚖ Balance & Pitch** | Row 1: `A=... Hz`, `Offset MIDI`, `Tuning: RPN / Bend`. Row 2: `Gain L` (`−` / `＋`) and `≈ Vel. res.`. Row 3: `Gain R` (`−` / `＋`). |
 | **`[11]`** | **⚡ Actions** | `♪ Test L/R`, `✋ Mute L/R`, `⟲ Reset`, `⚠ PANIC`, `🦶 Hands-free`, `𝄞 Staff`, `👆 Touch`. |
 
 ## 4. Stage mode, touch & hands-free
