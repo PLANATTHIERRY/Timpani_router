@@ -1,10 +1,10 @@
-# Timbales Router (v2.18 — UI 2.0, Dual Output)
+# Timbales Router (v2.19 — UI 2.0, Dual Output)
 
 **Routeur MIDI temps réel en Python pour le jeu d'orchestre sur timbales numériques.** Il relie un **Korg MPS-10** et un pédalier **M-VAVE Chocolate Plus (SINCO)** à **deux instances indépendantes de Sforzando** via deux câbles **loopMIDI** (`TimbalesLo` et `TimbalesHi`) sous Windows (ou deux sorties MIDI sous Linux). L'interface est **bilingue (FR/EN)**, avec une **portée musicale**, un **mode scène tactile** pilotable **mains libres** au pédalier, et s'adapte aux **petits écrans (XGA 1024×768)**.
 
 > Autres langues : [English (UK)](timbales_router_en.md)
 
-## Nouveautés (v2.17–v2.18 / UI 2.0)
+## Nouveautés (v2.17–v2.19 / UI 2.0)
 * **Portée musicale** : un bandeau sous les timbales affiche les notes jouées (gauche en ambre, droite en bleu) en clé de fa ou de sol, avec altérations et lignes supplémentaires. Une note creuse en pointillés indique la note définie par la phase courante dès que tu t'en écartes (crans de pédale, ± demi-ton) : la justesse de la phase se contrôle d'un coup d'œil. Bouton `𝄞 Portée`.
 * **Mode scène (`F9`, `🎭 Scène`)** : vue plein fenêtre avec le nom de la phase en très gros, les deux notes en grand, la phase suivante en aperçu, la portée et de grands boutons tactiles (`◀ Précédente`, `Suivante ▶`, `✋ Étouffer G / D`, `⚠ PANIC`). **Glisser à gauche / à droite** pour changer de phase.
 * **Mode mains libres (`🦶 Mains libres`)** : le pédalier Chocolate est dédié à la setlist et aux étouffés (phase précédente/suivante, étouffer G/D ; appuis longs : retour au début de la phase, `PANIC`, étouffer les deux, quitter). Les pads et la pédale d'expression continuent de fonctionner.
@@ -12,6 +12,8 @@
 * **Interface bilingue (FR/EN)** : `🌐 English` / `🌐 Français` traduit boutons, infobulles, aide, messages d'état, noms de notes (`Do Ré Mi…` ↔ `C D E…`), intervalles et gammes. Le choix est mémorisé. Les noms de morceaux et de phases restent tels que tu les as saisis.
 * **Mise en page compacte pour petits écrans (XGA)** : automatique sous 1000 px de hauteur d'écran — volets sur 3 colonnes, portée masquée par défaut, textes raccourcis sous les timbales, fenêtre adaptée à l'écran. `--compact` / `--normal` forcent la mise en page.
 * **Correction grand écran** : la fenêtre par défaut ne coupe plus la barre d'état (volets sur 3 colonnes, hauteur par défaut de 960 px, hauteur minimale calculée selon le contenu et la portée).
+* **Volet Notes réorganisé (v2.19)** : première rangée `∿ Gliss PAS`, `⏱ Durée`, `⇄ PAS / TONIQUE` ; seconde rangée `▼ G`, `▲ G`, `▼ D`, `▲ D`. Le saut de ligne est forcé, quelle que soit la largeur de la fenêtre.
+* **Volets Enregistrement et Équilibre (disposition)** : `■ Stop` est maintenant juste après `▶ Replay` ; dans Équilibre & Diapason, `≈ Rés. vél.` passe sur la rangée du gain `G` et le gain `D` a sa propre rangée.
 * **Repris des v2.14–v2.16**
   * Diapason & accord RPN (`ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`) : `440 / 442 / 443 / 415 Hz`, envoi MIDI ou repère visuel seul, accord via **RPN 1/2** pour garder toute la course du *pitch bend* (bascule possible vers le *pitch bend* ; `ref_tuning_hz` sauvegardé par phase). La plage de *pitch bend* est aussi envoyée au synthé par **RPN 0** à chaque ouverture de port et à chaque changement de plage.
   * Gains G/D & compensation de résonance (`gain_left`, `gain_right`, `vel_resonance_comp`) : `0.5×` à `1.5×` par pas de `0.1×` ; durée des notes modulée selon la vélocité (`0.65×` pp → `1.35×` ff, suspendue sur les roulements rapides `< 0.18s`).
@@ -35,7 +37,7 @@
 
 ```text
 [ Korg MPS-10 ]         (Notes 60/62 frappes, 61/63 étouffement) ──┐
-                                                                   ├──> [ timbales_routeur_2_18.py ]
+                                                                   ├──> [ timbales_routeur_2_19.py ]
 [ M-VAVE Chocolate + ]  (PC 0 à 15 + CC 11 pédale)               ──┘       ├── TimbalesLo (CH 1) -> Sforzando #1 (Gauche)
                                                                            └── TimbalesHi (CH 2) -> Sforzando #2 (Droite)
 ```
@@ -57,11 +59,11 @@
 4. Ouvrir deux instances de **Sforzando** : affecter **`TimbalesLo`** à la première (gauche) et **`TimbalesHi`** à la seconde (droite).
 5. Vérifier les ports détectés :
    ```powershell
-   py -3.12 timbales_routeur_2_18.py --list
+   py -3.12 timbales_routeur_2_19.py --list
    ```
 6. Lancer (ajouter `--compact` si la fenêtre ne tient pas sur ton écran, voir la [section 5](#5-tailles-décran-xga--langue)) :
    ```powershell
-   py -3.12 timbales_routeur_2_18.py
+   py -3.12 timbales_routeur_2_19.py
    ```
 
 ## 3. Référence de l'interface
@@ -75,11 +77,11 @@ Les libellés ci-dessous sont les libellés français ; ils passent en anglais q
 | **`[3]`** | **Fûts gauche & droit** | Visualisation animée (note effective, `+N crans`, `bend`, flash `✋ ÉTOUFFÉ`, badge pédale). Sur petit écran, la ligne sous la note est raccourcie (`57 (+4)`). |
 | **`[4]`** | **Jauge pédale (`CC 11`)** | Position `0..127`, décalage `STEP` ou valeur `BEND`, état de verrouillage. |
 | **`[5]`** | **𝄞 Portée** | Notes jouées (ambre = gauche, bleu = droite, rouge = hors tessiture), note creuse en pointillés = note de la phase, nom de l'intervalle (en haut à gauche), écart de diapason (en haut à droite). Voir la [section 4](#4-mode-scène-tactile--mains-libres). |
-| **`[6]`** | **♪ Notes** | `⇄ PAS / TONIQUE`, `▼/▲ G/D`, `∿ Gliss PAS`, `⏱ Durée`. |
+| **`[6]`** | **♪ Notes** | Rangée 1 : `∿ Gliss PAS`, `⏱ Durée`, `⇄ PAS / TONIQUE`. Rangée 2 : `▼/▲ G/D`. |
 | **`[7]`** | **♯ Gamme** | Gamme (`♯`), tonique (`♩ Ton`), règle d'harmonisation (`⌘`), `🔒 Écart LOCK / 🔓 Écart libre`. |
-| **`[8]`** | **● Enregistrement** | `● Rec`, `▶ Replay`, `⇩ .MID`, `AUTO .MID`, `■ Stop`. |
+| **`[8]`** | **● Enregistrement** | `● Rec`, `▶ Replay`, `■ Stop`, `⇩ .MID`, `AUTO .MID`. |
 | **`[9]`** | **⇅ Pédale** | Cible (`⊘ Coupée`, `◀ Gauche`, `Droite ▶`), mode (`♯ Demi-tons`, `∿ Pitch fin`), `±2.0 st`, `⚿ Déverr.`. |
-| **`[10]`** | **⚖ Équilibre & Diapason** | `A=... Hz`, `Offset MIDI`, `Accord : RPN / Bend`, `≈ Rés. vél.`, gains `G` et `D` (`−` / `＋`). |
+| **`[10]`** | **⚖ Équilibre & Diapason** | Rangée 1 : `A=... Hz`, `Offset MIDI`, `Accord : RPN / Bend`. Rangée 2 : gain `G` (`−` / `＋`) et `≈ Rés. vél.`. Rangée 3 : gain `D` (`−` / `＋`). |
 | **`[11]`** | **⚡ Actions** | `♪ Test G/D`, `✋ Ét. G/D`, `⟲ Reset`, `⚠ PANIC`, `🦶 Mains libres`, `𝄞 Portée`, `👆 Tactile`. |
 
 ## 4. Mode scène, tactile & mains libres
