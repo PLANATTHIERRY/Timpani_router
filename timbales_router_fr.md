@@ -1,30 +1,41 @@
-# Timbales Router (v2.16 — UI 2.0, Dual Output)
+# Timbales Router (v2.18 — UI 2.0, Dual Output)
 
-**Routeur MIDI temps réel en Python pour le jeu d'orchestre sur timbales numériques.** Il relie un **Korg MPS-10** et un pédalier **M-VAVE Chocolate Plus (SINCO)** à **deux instances indépendantes de Sforzando** via deux câbles **loopMIDI** (`TimbalesLo` et `TimbalesHi`) sous Windows (ou deux sorties MIDI sous Linux).
+**Routeur MIDI temps réel en Python pour le jeu d'orchestre sur timbales numériques.** Il relie un **Korg MPS-10** et un pédalier **M-VAVE Chocolate Plus (SINCO)** à **deux instances indépendantes de Sforzando** via deux câbles **loopMIDI** (`TimbalesLo` et `TimbalesHi`) sous Windows (ou deux sorties MIDI sous Linux). L'interface est **bilingue (FR/EN)**, avec une **portée musicale**, un **mode scène tactile** pilotable **mains libres** au pédalier, et s'adapte aux **petits écrans (XGA 1024×768)**.
 
 > Autres langues : [English (UK)](timbales_router_en.md)
 
-## Nouveautés (v2.14–v2.15 / UI 2.0)
-* **Diapason & accord RPN (`ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`)** : choix du diapason (`440`, `442`, `443`, `415 Hz`), option d'envoi MIDI ou repère visuel seul, et accord via **RPN 1/2** (fin/grossier) pour garder toute la course du *pitch bend* (avec bascule possible vers le *pitch bend* et sauvegarde `ref_tuning_hz` par phase).
-* **Gains G/D & compensation de résonance (`gain_left`, `gain_right`, `vel_resonance_comp`)** : ajustement du gain de vélocité par fût (`0.5×` à `1.5×`, pas de `0.1×`) et modulation automatique de la durée selon la vélocité (`0.65×` pp → `1.35×` ff, suspendue sur les roulements rapides `< 0.18s`).
-* **Extinction fiable des notes (`note_off` explicites)** : suivi des notes réellement actives (`sounding`) pour couper proprement chaque fût (notamment en mode `∞`), complété par `CC 120` / `CC 123` en `PANIC`.
-* **Métadonnées d'enregistrement & `.MID` autoporteur** : les sessions JSON embarquent `meta` (`bend_range`, `tuning_semi`, `tuning_rpn`, `ref_tuning_hz`) ; l'export `.MID` écrit la configuration RPN (plage de bend + diapason) sur chaque piste.
-* **Cartes UI réorganisées** : ajout des volets **⚖ Équilibre & Diapason** et **⚡ Actions** (essais, étouffés, `Reset`, `PANIC`), plus un chip diapason dans l'en-tête.
-* **Rappel v2.10+** : double sortie `TimbalesLo` / `TimbalesHi`, harmonisation & `🔒 Écart LOCK`, `∿ Gliss PAS`, `⏱ Durée` (`0.5s`..`8.0s` ou `∞ Ét.`), export `.MID` auto (`AUTO .MID`) et manuel (`⇩ .MID`).
+## Nouveautés (v2.17–v2.18 / UI 2.0)
+* **Portée musicale** : un bandeau sous les timbales affiche les notes jouées (gauche en ambre, droite en bleu) en clé de fa ou de sol, avec altérations et lignes supplémentaires. Une note creuse en pointillés indique la note définie par la phase courante dès que tu t'en écartes (crans de pédale, ± demi-ton) : la justesse de la phase se contrôle d'un coup d'œil. Bouton `𝄞 Portée`.
+* **Mode scène (`F9`, `🎭 Scène`)** : vue plein fenêtre avec le nom de la phase en très gros, les deux notes en grand, la phase suivante en aperçu, la portée et de grands boutons tactiles (`◀ Précédente`, `Suivante ▶`, `✋ Étouffer G / D`, `⚠ PANIC`). **Glisser à gauche / à droite** pour changer de phase.
+* **Mode mains libres (`🦶 Mains libres`)** : le pédalier Chocolate est dédié à la setlist et aux étouffés (phase précédente/suivante, étouffer G/D ; appuis longs : retour au début de la phase, `PANIC`, étouffer les deux, quitter). Les pads et la pédale d'expression continuent de fonctionner.
+* **Mode tactile (`👆 Tactile`)** : boutons agrandis dans la fenêtre principale.
+* **Interface bilingue (FR/EN)** : `🌐 English` / `🌐 Français` traduit boutons, infobulles, aide, messages d'état, noms de notes (`Do Ré Mi…` ↔ `C D E…`), intervalles et gammes. Le choix est mémorisé. Les noms de morceaux et de phases restent tels que tu les as saisis.
+* **Mise en page compacte pour petits écrans (XGA)** : automatique sous 1000 px de hauteur d'écran — volets sur 3 colonnes, portée masquée par défaut, textes raccourcis sous les timbales, fenêtre adaptée à l'écran. `--compact` / `--normal` forcent la mise en page.
+* **Correction grand écran** : la fenêtre par défaut ne coupe plus la barre d'état (volets sur 3 colonnes, hauteur par défaut de 960 px, hauteur minimale calculée selon le contenu et la portée).
+* **Repris des v2.14–v2.16**
+  * Diapason & accord RPN (`ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`) : `440 / 442 / 443 / 415 Hz`, envoi MIDI ou repère visuel seul, accord via **RPN 1/2** pour garder toute la course du *pitch bend* (bascule possible vers le *pitch bend* ; `ref_tuning_hz` sauvegardé par phase). La plage de *pitch bend* est aussi envoyée au synthé par **RPN 0** à chaque ouverture de port et à chaque changement de plage.
+  * Gains G/D & compensation de résonance (`gain_left`, `gain_right`, `vel_resonance_comp`) : `0.5×` à `1.5×` par pas de `0.1×` ; durée des notes modulée selon la vélocité (`0.65×` pp → `1.35×` ff, suspendue sur les roulements rapides `< 0.18s`).
+  * `note_off` explicites (`sounding`) pour couper proprement chaque fût, notamment en mode `∞` ; `PANIC` envoie `CC 120` + `CC 123`.
+  * Pédale `STEP` qui monte **dans la gamme**, fût par fût (y compris avec `🔒 Écart LOCK`).
+  * Replay qui rejoue les **notes, vélocités et durées enregistrées** (plus de double gain).
+  * Métadonnées d'enregistrement & `.MID` autoporteur : les sessions JSON embarquent `meta` (`bend_range`, `tuning_semi`, `tuning_rpn`, `ref_tuning_hz`) ; l'export `.MID` écrit la plage de bend et le diapason (RPN) sur chaque piste.
+  * Double sortie `TimbalesLo` / `TimbalesHi`, harmonisation & `🔒 Écart LOCK`, `∿ Gliss PAS`, `⏱ Durée` (`0.5s`..`8.0s` ou `∞ Ét.`), export `.MID` auto (`AUTO .MID`) et manuel (`⇩ .MID`).
 
 ## Sommaire
 1. [Architecture & connectique](#1-architecture--connectique)
 2. [Installation & lancement (Windows)](#2-installation--lancement-windows)
 3. [Référence de l'interface](#3-référence-de-linterface)
-4. [Options en ligne de commande (CLI)](#4-options-en-ligne-de-commande-cli)
-5. [Mapping matériel (MPS-10 & Chocolate Plus)](#5-mapping-matériel-mps-10--chocolate-plus)
-6. [Sécurités, raccourcis & persistance](#6-sécurités-raccourcis--persistance)
+4. [Mode scène, tactile & mains libres](#4-mode-scène-tactile--mains-libres)
+5. [Tailles d'écran (XGA) & langue](#5-tailles-décran-xga--langue)
+6. [Options en ligne de commande (CLI)](#6-options-en-ligne-de-commande-cli)
+7. [Mapping matériel (MPS-10 & Chocolate Plus)](#7-mapping-matériel-mps-10--chocolate-plus)
+8. [Sécurités, raccourcis & persistance](#8-sécurités-raccourcis--persistance)
 
 ## 1. Architecture & connectique
 
 ```text
 [ Korg MPS-10 ]         (Notes 60/62 frappes, 61/63 étouffement) ──┐
-                                                                   ├──> [ timbales_routeur_2_16.py ]
+                                                                   ├──> [ timbales_routeur_2_18.py ]
 [ M-VAVE Chocolate + ]  (PC 0 à 15 + CC 11 pédale)               ──┘       ├── TimbalesLo (CH 1) -> Sforzando #1 (Gauche)
                                                                            └── TimbalesHi (CH 2) -> Sforzando #2 (Droite)
 ```
@@ -32,11 +43,11 @@
 * **Timbale gauche** : frappe note `60` (étouffement : `61`), **canal MIDI 1** (`LEFT_CH = 0`), sortie `TimbalesLo`.
 * **Timbale droite** : frappe note `62` (étouffement : `63`), **canal MIDI 2** (`RIGHT_CH = 1`), sortie `TimbalesHi`.
 * **Pédale d'expression** : `CC 11` (crans `STEP` `0..+7` dans la gamme ou `BEND` pitch fin `±2.0 / 5.0 / 7.0 / 12.0 st`).
-* **Tessiture surveillée** : notes MIDI `38` à `57` (affichage en rouge hors plage).
+* **Tessiture surveillée** : notes MIDI `38` à `57` (affichage en rouge hors plage, sur les timbales, la portée et la vue scène).
 
 ## 2. Installation & lancement (Windows)
 
-1. Installer **Python 3.12 (64 bits)** (`tkinter` inclus).
+1. Installer **Python 3.12 (64 bits)** (`tkinter` inclus ; sous Linux : `sudo apt install python3-tk`).
 2. Installer les dépendances :
    ```powershell
    py -3.12 -m pip install --upgrade pip
@@ -46,37 +57,101 @@
 4. Ouvrir deux instances de **Sforzando** : affecter **`TimbalesLo`** à la première (gauche) et **`TimbalesHi`** à la seconde (droite).
 5. Vérifier les ports détectés :
    ```powershell
-   py -3.12 timbales_routeur_2_16.py --list
+   py -3.12 timbales_routeur_2_18.py --list
+   ```
+6. Lancer (ajouter `--compact` si la fenêtre ne tient pas sur ton écran, voir la [section 5](#5-tailles-décran-xga--langue)) :
+   ```powershell
+   py -3.12 timbales_routeur_2_18.py
    ```
 
 ## 3. Référence de l'interface
 
+Les libellés ci-dessous sont les libellés français ; ils passent en anglais quand tu changes de langue (`🌐`).
+
 | Zone | Nom | Rôle principal |
 | :--- | :--- | :--- |
-| **`[1]`** | **En-tête** | Chips cliquables **`G·LO`**, **`D·HI`**, **`MPS`**, **`CHOC`**, badge diapason `A=... Hz`, état `REC / REPLAY / PRÊT`, `? Aide`, `⛶ Plein écran`. |
+| **`[1]`** | **En-tête** | Chips cliquables **`G·LO`**, **`D·HI`**, **`MPS`**, **`CHOC`**, badge diapason `A=... Hz`, état `REC / REPLAY / PRÊT / MAINS LIBRES`, `🎭 Scène`, `🌐 English`, `? Aide`, `⛶ Plein écran`. |
 | **`[2]`** | **♪ Morceau & phases** | Sélecteurs morceau/phase, `◀ ▶`, `▣ Sauver`, `＋ Phase`, `♪ Titre`, `✎ Renom.`, `⇧ Export`, `⇩ Import`. |
-| **`[3]`** | **Fûts gauche & droit** | Visualisation animée (note effective, `+N crans`, `bend`, flash `✋ ÉTOUFFÉ`, badge pédale). |
+| **`[3]`** | **Fûts gauche & droit** | Visualisation animée (note effective, `+N crans`, `bend`, flash `✋ ÉTOUFFÉ`, badge pédale). Sur petit écran, la ligne sous la note est raccourcie (`57 (+4)`). |
 | **`[4]`** | **Jauge pédale (`CC 11`)** | Position `0..127`, décalage `STEP` ou valeur `BEND`, état de verrouillage. |
-| **`[5]`** | **♪ Notes** | `⇄ PAS / TONIQUE`, `▼/▲ G/D`, `∿ Gliss PAS`, `⏱ Durée`. |
-| **`[6]`** | **♯ Gamme** | Gamme (`♯`), tonique (`♩ Ton`), règle d'harmonisation (`⌘`), `🔒 Écart LOCK / 🔓 Écart libre`. |
-| **`[7]`** | **● Enregistrement** | `● Rec`, `▶ Replay`, `⇩ .MID`, `AUTO .MID`, `■ Stop`. |
-| **`[8]`** | **⇅ Pédale** | Cible (`⊘ Coupée`, `◀ Gauche`, `Droite ▶`), mode (`♯ Demi-tons`, `∿ Pitch fin`), `±2.0 st`, `⚿ Déverr.`. |
-| **`[9]`** | **⚖ Équilibre & Diapason** | `A=... Hz`, `Offset MIDI`, `Accord : RPN / Bend`, `≈ Rés. vél.`, gains `G` et `D` (`−` / `＋`). |
-| **`[10]`** | **⚡ Actions** | `♪ Test G/D`, `✋ Ét. G/D`, `⟲ Reset`, `⚠ PANIC`. |
+| **`[5]`** | **𝄞 Portée** | Notes jouées (ambre = gauche, bleu = droite, rouge = hors tessiture), note creuse en pointillés = note de la phase, nom de l'intervalle (en haut à gauche), écart de diapason (en haut à droite). Voir la [section 4](#4-mode-scène-tactile--mains-libres). |
+| **`[6]`** | **♪ Notes** | `⇄ PAS / TONIQUE`, `▼/▲ G/D`, `∿ Gliss PAS`, `⏱ Durée`. |
+| **`[7]`** | **♯ Gamme** | Gamme (`♯`), tonique (`♩ Ton`), règle d'harmonisation (`⌘`), `🔒 Écart LOCK / 🔓 Écart libre`. |
+| **`[8]`** | **● Enregistrement** | `● Rec`, `▶ Replay`, `⇩ .MID`, `AUTO .MID`, `■ Stop`. |
+| **`[9]`** | **⇅ Pédale** | Cible (`⊘ Coupée`, `◀ Gauche`, `Droite ▶`), mode (`♯ Demi-tons`, `∿ Pitch fin`), `±2.0 st`, `⚿ Déverr.`. |
+| **`[10]`** | **⚖ Équilibre & Diapason** | `A=... Hz`, `Offset MIDI`, `Accord : RPN / Bend`, `≈ Rés. vél.`, gains `G` et `D` (`−` / `＋`). |
+| **`[11]`** | **⚡ Actions** | `♪ Test G/D`, `✋ Ét. G/D`, `⟲ Reset`, `⚠ PANIC`, `🦶 Mains libres`, `𝄞 Portée`, `👆 Tactile`. |
 
-## 4. Options en ligne de commande (CLI)
+## 4. Mode scène, tactile & mains libres
+
+### Mode scène
+Ouverture par `🎭 Scène` ou **`F9`** ; fermeture par `✕ Quitter la scène` ou **`Échap`**.
+
+* **Barre du haut** : bouton `🦶 Mains libres`, nom du morceau (avec `● REC` pendant l'enregistrement), `✕ Quitter la scène`.
+* **Centre** : nom de la phase (très grand), position `n / total`, notes gauche et droite en grand, nom de l'intervalle, phase suivante (`Suivante : …` ou `Fin du morceau`).
+* **Portée** sous les notes, puis trois rangées de grands boutons : `◀ Précédente` / `Suivante ▶`, puis `✋ Étouffer G` / `⚠ PANIC` / `✋ Étouffer D`.
+* **Glisser** : un geste surtout horizontal d'au moins 60 px et d'au moins 12 % de la largeur change de phase — **vers la gauche = suivante, vers la droite = précédente**. Il fonctionne aussi sur la zone des timbales de la fenêtre principale. Les gestes verticaux sont ignorés.
+* La première et la dernière phase d'un morceau ne bouclent pas : au-delà, seul un message `Dernière phase du morceau` / `Première phase du morceau` s'affiche.
+
+### Mode mains libres
+`🦶 Mains libres` (dans **⚡ Actions** ou dans la barre du haut de la scène) dédie le pédalier Chocolate à la setlist et ouvre la vue scène. Le badge `MAINS LIBRES` s'affiche dans l'en-tête. Le mode **n'est pas mémorisé** d'un lancement à l'autre.
+
+| Message du Chocolate | Appui | Action |
+| :--- | :--- | :--- |
+| `PC 0` (bouton A) | court | phase précédente |
+| `PC 1` (bouton B) | court | phase suivante |
+| `PC 2` (bouton C) | court | étouffer la timbale gauche |
+| `PC 3` (bouton D) | court | étouffer la timbale droite |
+| `PC 4` (bouton A) | long | retour au début de la phase courante |
+| `PC 5` (bouton B) | long | `PANIC` |
+| `PC 6` (bouton C) | long | étouffer les deux timbales |
+| `PC 7` (bouton D) | long | quitter les mains libres |
+
+`PC 8–15` sont ignorés tant que le mode est actif. Les pads (`MPS`) et la pédale d'expression (`CC 11`) fonctionnent normalement. En dehors des mains libres, le pédalier retrouve son mapping habituel ([section 7](#7-mapping-matériel-mps-10--chocolate-plus)).
+
+### Portée
+* **Clé** : clé de sol quand la plus haute des deux notes est à partir de MIDI `62` (ré 4), clé de fa sinon.
+* **Notes pleines** : notes effectives (décalage de pédale inclus), étiquetées `G Sib2` / `D Fa3` (`L` / `R` en anglais). Rouge = hors `38`–`57`.
+* **Note creuse en pointillés, étiquetée `phase`** : la note enregistrée dans la phase courante, affichée seulement quand la note jouée en diffère.
+* **En haut à gauche** : nom de l'intervalle. **En haut à droite** : écart de diapason, par exemple `A=442 Hz · +8 ct` (ou `(repère)` quand l'écart est purement visuel) ; masqué à `440 Hz`.
+* **Signe de clé** : il utilise la police *Segoe UI Symbol* ; à défaut, une étiquette texte (`Fa` / `Sol`, ou `F` / `G`) le remplace. Si le signe est mal placé sur ton poste, ajuste `CLEF_DY` près de `StaffView` dans le script.
+
+### Mode tactile
+`👆 Tactile` agrandit l'espacement de tous les boutons de la fenêtre principale (×1,5 ; ×1,25 en mise en page compacte). Sur petit écran, préfère le **mode scène**, conçu pour le tactile.
+
+## 5. Tailles d'écran (XGA) & langue
+
+### Mises en page
+| | **Compacte** | **Normale** |
+| :--- | :--- | :--- |
+| **Choisie quand** | hauteur d'écran `< 1000 px` (XGA 1024×768, portables), ou `--compact` | écrans plus hauts, ou `--normal` |
+| **Fenêtre par défaut** | taille de l'écran moins les marges (ex. 1016×700 en XGA), en haut à gauche | 1120×960 |
+| **Hauteur minimale** | environ 625 px (environ 700 px avec la portée) | environ 780 px (environ 900 px avec la portée) |
+| **Portée** | masquée par défaut (affichée par `𝄞 Portée`), bandeau plus bas | affichée par défaut |
+| **Volets** | 3 colonnes dès 940 px de large, puis 2, puis 1 | idem |
+| **Pied de page** | sans ligne de raccourcis | ligne de raccourcis affichée |
+
+Le choix de la portée (`𝄞 Portée`) est mémorisé et prime sur la valeur par défaut. Si la fenêtre ne tient pas (par exemple avec une mise à l'échelle Windows de 125–150 %), lance avec `--compact`.
+
+### Langue
+`🌐 English` / `🌐 Français` reconstruit toute l'interface dans l'autre langue et mémorise le choix (`lang` dans `state.json`). Les noms de notes suivent la langue (`Sib2` ↔ `Bb2`, `Do` ↔ `C`). Les noms de morceaux, de phases et de fichiers ne sont jamais traduits.
+
+## 6. Options en ligne de commande (CLI)
 * `--list` : affiche les entrées/sorties MIDI et quitte.
 * `--lo` / `--hi` : filtres de sortie gauche/droite (défaut : `TimbalesLo` / `TimbalesHi`).
 * `--mps` / `--choc` : filtres d'entrée matérielle.
 * `--no-gui` : mode console (logs verbeux, arrêt par `Ctrl+C`).
+* `--compact` : force la mise en page compacte (petits écrans, XGA).
+* `--normal` : force la mise en page normale.
 
-## 5. Mapping matériel (MPS-10 & Chocolate Plus)
+## 7. Mapping matériel (MPS-10 & Chocolate Plus)
 * `Note 60 / 62` : frappes gauche / droite.
 * `Note 61 / 63` : étouffement gauche / droite (`note_off` explicites + `CC 123`).
 * `CC 11` : pédale d'expression.
 * `PC 0–3` : présélections ou pas selon le mode ; `PC 4–7` : appuis longs (`PAS/TONIQUE`, `Reset`, cible pédale G/D) ; `PC 8–11` : pas D/G ; `PC 12–13` : pitch fin G/D ; `PC 14` : bascule `STEP`/`BEND` ; `PC 15` : retour `STEP`.
+* **En mode mains libres**, `PC 0–7` changent de rôle et `PC 8–15` sont ignorés : voir le tableau de la [section 4](#4-mode-scène-tactile--mains-libres).
 
-## 6. Sécurités, raccourcis & persistance
-* **Sécurités** : zone morte `CC 11 <= 5` → `0`, détection de doublon `Lo`/`Hi` sur le même port, remise à zéro des bends au démarrage/changement de phase/`PANIC` (`CC 120` + `CC 123`), verrouillage *pickup* optionnel jusqu'au retour à `0`.
-* **Raccourcis** : `Espace` (**PANIC**), `←` / `→` (phases), `F11` / `Échap` (plein écran).
-* **Persistance** : `presets.json`, `state.json` (inclut `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, etc.), `recordings/session_<timestamp>.json` (avec `meta`) et `.mid`.
+## 8. Sécurités, raccourcis & persistance
+* **Sécurités** : zone morte `CC 11 <= 5` → `0`, détection de doublon `Lo`/`Hi` sur le même port, remise à zéro des bends au démarrage/changement de phase/`PANIC` (`CC 120` + `CC 123`), verrouillage *pickup* optionnel jusqu'au retour à `0`, notes relâchées et ports fermés à la fermeture de la fenêtre.
+* **Raccourcis** : `Espace` (**PANIC**), `←` / `→` (phases), `F9` (mode scène), `F11` (plein écran), `Échap` (quitte la scène, sinon le plein écran).
+* **Persistance** : `presets.json`, `state.json` (inclut `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, et depuis la v2.17 `lang`, `touch`, `show_staff`), `recordings/session_<timestamp>.json` (avec `meta`) et `.mid`.
