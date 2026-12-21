@@ -1,10 +1,10 @@
-# Timbales Router (v2.21 — UI 2.0, Dual Output)
+# Timbales Router (v2.23 — UI 2.0, Dual Output)
 
 **Real-time Python MIDI router for orchestral digital timpani.** Connects a **Korg MPS-10** and an **M-VAVE Chocolate Plus (SINCO)** footswitch to **two independent Sforzando instances** via two **loopMIDI** virtual cables (`TimbalesLo` and `TimbalesHi`) on Windows (or two MIDI output ports to **Qsynth / FluidSynth** on Linux). The interface is **bilingual (FR/EN)**, includes a **music staff**, a **touch-friendly stage mode** with **hands-free** control from the pedalboard, and adapts to **small screens (XGA 1024×768)**.
 
 > Other languages: [Français](timbales_router_fr.md)
 
-## What's new (v2.17–v2.21 / UI 2.0)
+## What's new (v2.17–v2.23 / UI 2.0)
 * **Music staff**: a band under the drums shows the notes being played (left in amber, right in blue) in bass or treble clef, with accidentals and ledger lines. A hollow dashed note marks the note defined by the current phase whenever you have moved away from it (pedal steps, ± semitone), so you can check the phase's intonation at a glance. Toggle with `𝄞 Staff`.
 * **Stage mode (`F9`, `🎭 Stage`)**: full-window view with the phase name very large, both notes in big type, the next phase as a preview, the staff, and large touch buttons (`◀ Previous`, `Next ▶`, `✋ Mute L / R`, `⚠ PANIC`). **Swipe left/right** to change phase.
 * **Hands-free mode (`🦶 Hands-free`)**: the Chocolate pedalboard is dedicated to the setlist and mutes (previous/next phase, mute L/R; long presses for phase restart, `PANIC`, mute both, exit). Pads and expression pedal keep working.
@@ -13,6 +13,8 @@
 * **Compact layout for small screens (XGA)**: automatic below 1000 px of screen height — cards on 3 columns, staff hidden by default, shorter texts under the drums, window sized to the screen. `--compact` / `--normal` force the layout.
 * **Large-screen fix**: the default window no longer cuts off the status bar (3-column cards, 960 px default height, minimum height set from the content and the staff).
 * **Notes card reorganised (v2.19)**: first row `∿ Gliss STEP`, `⏱ Length`, `⇄ STEP / TONIC`; second row `▼ L`, `▲ L`, `▼ R`, `▲ R`. The row break is forced, whatever the window width.
+* **Sound selection on Windows (v2.23)**: the *Program Change* is now sent by default on Windows too, for **juicysfplugin** (FluidSynth-based `.sf2` player) inside **VSTHost** with ASIO — same behaviour as Qsynth on Linux. With Sforzando, launch once with `--no-send-pc` (remembered). See [installation](#2-installation--launch-windows).
+* **Bluetooth page turner (v2.22)**: a LEKATO pedal (or any page turner that sends arrow keys) controls the router — `←` / `→`: phases, `↑` / `↓`: sounds. On Linux, the pedal is captured even when the window does not have focus. See [Bluetooth page turner](#bluetooth-page-turner-v222).
 * **Sound selection (v2.21)**: `🎵 Sound` button (Balance & Pitch card) — click: next sound, right-click: previous sound. The router sends a *Program Change* on the L and R channels (programs `0`, `1` and `47` by default), sends it again whenever a port opens, and stores it in each phase. See [Changing sound](#changing-sound-v221).
 * **Fixes (v2.20)**:
   * **`∿ Gliss STEP` fixed**: when a note is still ringing and you change note with `▼/▲`, the sound now glides in the right direction to the new note and stays there until the next stroke (previously it went the opposite way, then fell back to the old note). The next stroke, the end of the note, a mute or `PANIC` resets the *pitch bend* to zero. No glide if the interval exceeds the *pitch bend* range (`±2.0 st` by default): the new note sounds on the next stroke.
@@ -42,7 +44,7 @@
 
 ```text
 [ Korg MPS-10 ]         (Notes 60/62 hits, 61/63 mute)   ──┐
-                                                           ├──> [ timbales_routeur_2_21.py ]
+                                                           ├──> [ timbales_routeur_2_23.py ]
 [ M-VAVE Chocolate + ]  (PC 0 to 15 + CC 11 pedal)       ──┘       ├── TimbalesLo (CH 1) -> Sforzando #1 (Left)
                                                                    └── TimbalesHi (CH 2) -> Sforzando #2 (Right)
 ```
@@ -61,14 +63,21 @@
    py -3.12 -m pip install mido python-rtmidi
    ```
 3. Open **loopMIDI** and create two virtual ports: **`TimbalesLo`** and **`TimbalesHi`**.
-4. Open two instances of **Sforzando**: assign **`TimbalesLo`** to the first (left) and **`TimbalesHi`** to the second (right).
+4. Synth, either:
+   * **VSTHost + juicysfplugin (`.sf2`, ASIO, recommended)** — a single program opens the sound card with ASIO (an ASIO driver usually accepts only one program at a time):
+     1. In VSTHost, choose the card's **ASIO** driver (48 kHz, 128–256 sample buffer).
+     2. MIDI inputs: select **only** `TimbalesLo` and `TimbalesHi` (Ctrl+click). Do **not** open the MPS-10 or the Chocolate: on Windows, a USB input can be read by only one program at a time, and the router needs them. No MIDI output to `TimbalesLo` / `TimbalesHi` (loopMIDI would mute the port as a loop).
+     3. Load juicysfplugin **twice** (VST2, `.dll`) and drop the soundfont into each.
+     4. VSTHost MIDI filters: **a ticked box = message blocked**. Left instance: tick channels **2 to 16**; right instance: tick channels **1 and 3 to 16**. Leave Notes, Control Change, Program Change and Pitch Bend unticked (block SysEx, Aftertouch, Clock, Active Sensing). MIDI device filter: all unticked.
+     5. Save the VSTHost setup so that it reloads at start-up.
+   * **2× Sforzando (`.sfz`)**: assign **`TimbalesLo`** to the first (left) and **`TimbalesHi`** to the second (right), then launch the router once with `--no-send-pc`.
 5. Verify detected ports:
    ```powershell
-   py -3.12 timbales_routeur_2_21.py --list
+   py -3.12 timbales_routeur_2_23.py --list
    ```
 6. Launch (add `--compact` if the window does not fit your screen, see [section 5](#5-screen-sizes-xga--language)):
    ```powershell
-   py -3.12 timbales_routeur_2_21.py
+   py -3.12 timbales_routeur_2_23.py
    ```
 
 ## 3. Interface reference
@@ -103,7 +112,24 @@ Button labels below are the English ones; the French labels are shown when you s
   ]
   ```
 * **Qsynth (Linux)**: sending is on by default. If several `.sf2` files are loaded, give each one a *bank offset* in `Setup → Soundfonts` and set `bank` in the list; check that Qsynth's *MIDI Bank Select* mode matches (`gs`: `CC 0` only). Qsynth's `Channels` window shows the program received on each channel.
-* **Sforzando (Windows)**: sending is **off by default** (`send_program`), because Sforzando does not load another `.sfz` on *Program Change*: it uses it to switch articulation within the loaded instrument. The button then only changes the display. `--send-pc` forces sending.
+* **juicysfplugin (Windows)**: like Qsynth, it switches soundfont preset on *Program Change*; sending is on by default since v2.23. Bank select is not documented: keep the sounds in the same bank.
+* **Sforzando (Windows)**: launch once with `--no-send-pc` (remembered), because Sforzando does not load another `.sfz` on *Program Change*: it uses it to switch articulation within the loaded instrument. The button then only changes the display.
+
+### Bluetooth page turner (v2.22)
+A page turner such as the **LEKATO** connects over Bluetooth as a keyboard and sends arrow keys. Left pedal = previous, right pedal = next, whatever its mode:
+
+| Pedal mode | Keys | Action |
+| :--- | :--- | :--- |
+| Landscape | `←` / `→` | previous / next phase |
+| Portrait | `↑` / `↓` | previous / next sound |
+| (other page turners) | `Page Up` / `Page Down` | previous / next phase |
+
+You change the LEKATO's mode by holding a pedal down for a few seconds (see its manual). The same keys work on the keyboard, in the main window and in stage mode, which also shows the current sound (`3 / 4 · 🎵 Sound 2 · P1`).
+
+* **Windows**: the router window must be in the foreground. Avoid clicking in Sforzando while playing. After a choice in the song or phase selector, the router takes the focus back by itself.
+* **Linux**: with `python-evdev` (`pip install evdev`), the router reads the pedal directly and **grabs** it: it works even when Qsynth is in front, and its arrow keys do not reach other windows. Your user must be in the `input` group (`sudo usermod -aG input $USER`, then log in again). The pedal is recognised by its name (containing `lekato` or `turner`); `--list` shows the names and `--turner NAME` picks another one. Without `evdev`, or without permissions, it works as on Windows.
+* The status bar shows `Page turner: <name>` when the pedal is captured, and `Page turner disconnected` when it goes to sleep.
+* Bluetooth latency (a few tens of ms) is fine for changing phase or sound, not for playing notes in time.
 
 ## 4. Stage mode, touch & hands-free
 
@@ -166,7 +192,8 @@ The staff choice (`𝄞 Staff`) is saved and takes priority over the default. If
 * `--no-gui`: console mode (verbose logs, exit with `Ctrl+C`).
 * `--compact`: forces the compact layout (small screens, XGA).
 * `--normal`: forces the normal layout.
-* `--send-pc` / `--no-send-pc`: forces or disables sending the selected sound's *Program Change* (default: sent on Linux, not on Windows).
+* `--turner NAME` (Linux): name, or part of the name, of the Bluetooth page turner (default: `lekato`, `turner`); `--turner none` disables direct capture. `--list` also shows input devices.
+* `--send-pc` / `--no-send-pc`: forces or disables sending the selected sound's *Program Change* (default: sent; `--no-send-pc` for Sforzando; the choice is remembered).
 
 ## 7. Hardware mapping (MPS-10 & Chocolate Plus)
 * `Note 60 / 62`: left / right hits.
@@ -177,5 +204,5 @@ The staff choice (`𝄞 Staff`) is saved and takes priority over the default. If
 
 ## 8. Safety, shortcuts & persistence
 * **Safety**: `CC 11 <= 5` deadzone → `0`, duplicate `Lo`/`Hi` port guard, forced bend reset on startup/phase change/`PANIC` (`CC 120` + `CC 123`), optional *pickup* lock until pedal returns to `0`, notes released and ports closed when the window closes.
-* **Shortcuts**: `Space` (**PANIC**), `←` / `→` (phases), `F9` (stage mode), `F11` (full screen), `Esc` (leave stage mode, otherwise leave full screen).
-* **Persistence**: `presets.json`, `state.json` (including `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, and since v2.17 `lang`, `touch`, `show_staff`, and since v2.21 `sounds`, `sound_index`, `send_program`), `recordings/session_<timestamp>.json` (with `meta`) and `.mid`.
+* **Shortcuts**: `Space` (**PANIC**), `←` / `→` and `Page Up` / `Page Down` (phases), `↑` / `↓` (sounds), `F9` (stage mode), `F11` (full screen), `Esc` (leave stage mode, otherwise leave full screen).
+* **Persistence**: `presets.json`, `state.json` (including `ref_tuning_hz`, `tuning_apply_midi`, `tuning_rpn`, `vel_resonance_comp`, `gain_left`, `gain_right`, `out_lo_filter`, `out_hi_filter`, `auto_export_mid`, `mid_bpm`, and since v2.17 `lang`, `touch`, `show_staff`, and since v2.21 `sounds`, `sound_index`, and since v2.22 `turner_filters`, and since v2.23 `send_pc` — which replaces `send_program`), `recordings/session_<timestamp>.json` (with `meta`) and `.mid`.
